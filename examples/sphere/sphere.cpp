@@ -15,7 +15,7 @@
 #include "Blobs/IO/vtk-outputs.hpp"
 #include "Blobs/Neighbors.hpp"
 #include "Macros.hpp"
-#include "Potentials/Advection-Diff-OpenMP.hpp"
+#include "Potentials/Fokker-Planck.hpp"
 #include "Solvers/Mass-Transport-JKO-TAO.hpp"
 #include "Variables.hpp"
 #include <Eigen/Dense>
@@ -179,7 +179,7 @@ int main(int argc, char **argv)
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Initialize  equations
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  AdvectionDiffusionEquations system_equations(kappa, rho_ref);
+  FokkerPlanckEquations system_equations(kappa, rho_ref);
   BC_Sphere boundary_conditions(radius_domain, Eigen::Vector3d(0.0, 0.0, 0.0),
                                 penalty);
 

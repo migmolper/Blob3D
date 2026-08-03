@@ -1,5 +1,5 @@
 /**
- * @file Potentials/Advection-Diff-OpenMP.cpp
+ * @file Potentials/Fokker-Planck.cpp
  * @author Miguel Molinos ([migmolper](https://github.com/migmolper))
  * @brief Advection–diffusion GoverningEquations implementation.
  * @version 0.1
@@ -9,7 +9,7 @@
  *
  */
 
-#include "Potentials/Advection-Diff-OpenMP.hpp"
+#include "Potentials/Fokker-Planck.hpp"
 
 #include "petscsys.h"
 #include "petscvec.h"
@@ -32,7 +32,7 @@ extern PetscMPIInt rank_MPI;
 
 /************************************************************************/
 
-PetscErrorCode AdvectionDiffusionEquations::evaluate_meassure_JKO(
+PetscErrorCode FokkerPlanckEquations::evaluate_meassure_JKO(
     Vec rho_k1, const Vec x_k1, const Vec beta_k1, const Vec mass,
     const ParticleTopology* particle_topology) {
 
@@ -123,7 +123,7 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_meassure_JKO(
 
 /************************************************************************/
 
-PetscErrorCode AdvectionDiffusionEquations::evaluate_JKO(
+PetscErrorCode FokkerPlanckEquations::evaluate_JKO(
     PetscScalar* JKO_system, PetscScalar Delta_t, const Vec rho_k1,
     const Vec x_k1, const Vec x_k, const Vec beta_k1, const Vec beta_k,
     const Vec mass, const ParticleTopology* particle_topology) {
@@ -246,7 +246,7 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_JKO(
 
 /************************************************************************/
 
-PetscErrorCode AdvectionDiffusionEquations::evaluate_D_JKO_Dq(
+PetscErrorCode FokkerPlanckEquations::evaluate_D_JKO_Dq(
     Vec D_JKO_Dq, PetscScalar Delta_t, const Vec rho_k1, const Vec x_k1,
     const Vec x_k, const Vec beta_k1, const Vec mass,
     const ParticleTopology* particle_topology) {

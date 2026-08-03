@@ -7,8 +7,8 @@ set(BLob3D_src
   ${CMAKE_CURRENT_SOURCE_DIR}/Blobs/Neighbors.cpp  
   ${CMAKE_CURRENT_SOURCE_DIR}/Blobs/IO/dump-inputs.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/Blobs/IO/vtk-outputs.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/Boundaries/sphere.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/Potentials/Advection-Diff-OpenMP.cpp
+#  ${CMAKE_CURRENT_SOURCE_DIR}/Potentials/Cahn-Hilliard.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/Potentials/Fokker-Planck.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/Solvers/Mass-Transport-JKO-TAO.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/Mesh/Boundary-Conditions.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/Mesh/Coordinates.cpp

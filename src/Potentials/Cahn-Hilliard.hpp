@@ -1,5 +1,5 @@
 /**
- * @file Potentials/Advection-Diff-OpenMP.hpp
+ * @file Potentials/Fokker-Planck.hpp
  * @author Miguel Molinos (@migmolper)
  * @brief Advection–diffusion realization of GoverningEquations.
  * @version 0.1
@@ -9,24 +9,24 @@
  *
  */
 
-#ifndef ADVEC_DIFF_POTENTIAL_HPP
-#define ADVEC_DIFF_POTENTIAL_HPP
+#ifndef CAHN_HILLIARD_POTENTIAL_HPP
+#define CAHN_HILLIARD_POTENTIAL_HPP
 
 #include "Macros.hpp"
 
 /**
- * @brief Advection–diffusion JKO equations (entropy + Wasserstein transport).
+ * @brief Cahn-Hillird equations expressed following the JKO formalism (entropy
+ * + Wasserstein transport).
  *
  * Concrete GoverningEquations used by the blob mass-transport solver. Derive
  * further classes from GoverningEquations (or from this one) to swap potentials
  * or transport models without changing the TAO driver.
  */
-class AdvectionDiffusionEquations : public GoverningEquations {
+class CahnHilliardEquations : public GoverningEquations {
 public:
-  AdvectionDiffusionEquations(PetscScalar kappa, PetscScalar rho_ref)
-      : kappa(kappa), rho_ref(rho_ref) {}
+  CahnHilliardEquations(PetscScalar varepsilon) : varepsilon(varepsilon) {}
 
-  ~AdvectionDiffusionEquations() override {}
+  ~CahnHilliardEquations() override {}
 
   PetscErrorCode
   evaluate_meassure_JKO(Vec rho, const Vec q_k1, const Vec beta_k1,
@@ -46,10 +46,8 @@ public:
                     const ParticleTopology *particle_topology) override;
 
 public:
-  /** @brief Diffusion coefficient */
-  PetscScalar kappa;
-  /** @brief Reference density of the system */
-  PetscScalar rho_ref;
+  /** @brief Regularization parameter */
+  PetscScalar varepsilon;
 };
 
-#endif /* ADVEC_DIFF_POTENTIAL_HPP */
+#endif /* CAHN_HILLIARD_POTENTIAL_HPP */
