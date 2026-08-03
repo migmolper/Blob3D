@@ -1,7 +1,7 @@
 /**
  * @file Potentials/Cahn-Hilliard.cpp
  * @author Miguel Molinos ([migmolper](https://github.com/migmolper))
- * @brief Advection–diffusion GoverningEquations implementation.
+ * @brief Cahn-Hilliard GoverningEquations implementation.
  * @version 0.1
  * @date 2025-10-14
  *

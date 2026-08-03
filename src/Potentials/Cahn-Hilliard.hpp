@@ -1,7 +1,7 @@
 /**
- * @file Potentials/Fokker-Planck.hpp
+ * @file Potentials/Cahn-Hilliard.hpp
  * @author Miguel Molinos (@migmolper)
- * @brief Advection–diffusion realization of GoverningEquations.
+ * @brief Cahn-Hilliard realization of GoverningEquations.
  * @version 0.1
  * @date 2023-05-19
  *

@@ -1,7 +1,7 @@
 /**
  * @file Potentials/Fokker-Planck.hpp
  * @author Miguel Molinos (@migmolper)
- * @brief Advection–diffusion realization of GoverningEquations.
+ * @brief Fokker-Planck realization of GoverningEquations.
  * @version 0.1
  * @date 2023-05-19
  *
