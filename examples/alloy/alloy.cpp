@@ -44,7 +44,7 @@ const char help[] = "BLOB3D Cahn-Hilliard alloy example";
 int main(int argc, char **argv) {
 
   const char OutputFolder[MAXC] = "outputs";
-  char SimulationFile[MAXC] = "inputs/alloy.dump";
+  char SimulationFile[MAXC] = "inputs/Sphere-R-20.dump";
   char OutputFile[MAXC];
 
   ndiv_mesh_X = 60;
@@ -79,29 +79,24 @@ int main(int argc, char **argv) {
   PetscCall(
       PetscPrintf(PETSC_COMM_WORLD, "Number of steps: %i\n", NumberSteps));
 
-  PetscScalar TotalMass = atof(argv[5]);
-  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "TotalMass: %f\n", TotalMass));
-
-  PetscScalar varepsilon = atof(argv[6]);
+  PetscScalar varepsilon = atof(argv[5]);
   PetscCall(PetscPrintf(PETSC_COMM_WORLD, "varepsilon: %f\n", varepsilon));
+
+  PetscScalar kappa = atof(argv[6]);
+  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "kappa: %f\n", kappa));
 
   PetscScalar Delta_r = atof(argv[7]);
   PetscCall(PetscPrintf(PETSC_COMM_WORLD, "Delta_r: %f\n", Delta_r));
 
-  //! Initialize simulation parameters
-  PetscInt NumberOfBlobs = 221184;
-  PetscScalar box_length = 82.824 - (-54.264);
-  PetscScalar volume_domain = box_length * box_length * box_length;
-  PetscScalar beta_value = 1.0 / DSQR(Delta_r);
-  PetscScalar Delta_t = 1000;
-  PetscScalar m_p = TotalMass / NumberOfBlobs;
+  PetscScalar Delta_t = atof(argv[8]);
+  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "Delta_t: %f\n", Delta_t));
 
-  if (rank_MPI == 0) {
-    std::cout << "Delta_t: " << Delta_t << std::endl;
-    std::cout << "m_p: " << m_p << std::endl;
-    std::cout << "volume_domain: " << volume_domain << std::endl;
-    std::cout << "beta_value: " << beta_value << std::endl;
-  }
+  PetscScalar m_p = atof(argv[9]);
+  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "m_p: %f\n", m_p));
+
+  //! Initialize beta
+  PetscScalar beta_value = 1.0 / DSQR(Delta_r);
+  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "beta_value: %f\n", beta_value));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
       Read information from dump file
@@ -153,7 +148,7 @@ int main(int argc, char **argv) {
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Initialize equations (periodic domain: null barrier)
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  CahnHilliardEquations system_equations(varepsilon);
+  CahnHilliardEquations system_equations(varepsilon, kappa);
   BC_None boundary_conditions;
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

@@ -30,13 +30,16 @@ SIZE_MPI_X=2
 SIZE_MPI_Y=2
 SIZE_MPI_Z=2
 
-NUMBER_STEPS=20
-TOTAL_MASS=1000000
-VAREPSILON=0.2
-Delta_r=5.0
+NUMBER_STEPS=40
+TOTAL_MASS=1000
+VAREPSILON=0.1
+KAPPA=0.5
+Delta_r=6.0
+Delta_t=10.0
+m_p=10.0
 ${MPI_RUN} -np ${MPI_P} ./exe \
 ${SIZE_MPI_X} ${SIZE_MPI_Y} ${SIZE_MPI_Z} ${NUMBER_STEPS} \
-${TOTAL_MASS} ${VAREPSILON} ${Delta_r} \
+${VAREPSILON} ${KAPPA} ${Delta_r} ${Delta_t} ${m_p} \
 -minJKO_dx_tao_gatol 1.e-5 \
 -minJKO_dx_tao_grtol 1.e-10 \
 -minJKO_dx_tao_gttol 1.e-6 \

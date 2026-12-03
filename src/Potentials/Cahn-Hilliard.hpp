@@ -24,7 +24,8 @@
  */
 class CahnHilliardEquations : public GoverningEquations {
 public:
-  CahnHilliardEquations(PetscScalar varepsilon) : varepsilon(varepsilon) {}
+  CahnHilliardEquations(PetscScalar varepsilon, PetscScalar Kappa)
+      : varepsilon(varepsilon), Kappa(Kappa) {}
 
   ~CahnHilliardEquations() override {}
 
@@ -48,6 +49,8 @@ public:
 public:
   /** @brief Regularization parameter */
   PetscScalar varepsilon;
+  /** @brief Double-well parameter */
+  PetscScalar Kappa;
 };
 
 #endif /* CAHN_HILLIARD_POTENTIAL_HPP */
