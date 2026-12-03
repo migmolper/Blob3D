@@ -130,8 +130,6 @@ PetscErrorCode FokkerPlanckEquations::evaluate_JKO(
 
   PetscFunctionBeginUser;
 
-  (void)particle_topology;
-
   unsigned int dim = NumberDimensions;
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

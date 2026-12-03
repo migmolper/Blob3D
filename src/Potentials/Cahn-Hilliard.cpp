@@ -130,9 +130,9 @@ PetscErrorCode CahnHilliardEquations::evaluate_JKO(
 
   PetscFunctionBeginUser;
 
-  (void)particle_topology;
-
   unsigned int dim = NumberDimensions;
+
+  Blob shapefunc;
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Get local size
@@ -340,30 +340,31 @@ PetscErrorCode CahnHilliardEquations::evaluate_D_JKO_Dq(
     unsigned int size_Bu = particle_topology[site_u].size;
     const PetscInt *list_Bu = particle_topology[site_u].list;
 
-    //! @brief Compute the local contribution to the Wasserstein norm gradient
-    Eigen::Vector3d D_W2_Dq_u = Dphi;
-
-    //! @brief Compute local contribution to the internface energy term
+    //! @brief Density gradient and interface-energy contribution at site u
     Eigen::Vector3d D_E_grad_Dq_u = Eigen::Vector3d::Zero();
-    for (int idx_j = 0; idx_j < size_Bi; idx_j++) {
+    for (int idx_j = 0; idx_j < size_Bu; idx_j++) {
 
-      PetscInt site_j = list_Bi[idx_j];
+      PetscInt site_j = list_Bu[idx_j];
       PetscScalar beta_j = beta_k1_ptr[site_j];
       PetscScalar m_j = mass_ptr[site_j];
       Eigen::Map<const Eigen::Vector3d> x_j_k1(&x_k1_ptr[dim * site_j]);
-      Eigen::Vector3d u = x_i_k1 - x_j_k1;
-      PetscScalar L2_u = u.norm();
+      Eigen::Vector3d u = x_u_k1 - x_j_k1;
+      PetscScalar L2_u2 = u.squaredNorm();
+      PetscScalar N_uj = shapefunc.N_i(x_u_k1, x_j_k1, beta_j);
+      Eigen::Vector3d dN_uj = shapefunc.dN_i(x_u_k1, x_j_k1, beta_j);
 
-      D_E_grad_Dq_u += shapefunc.N_i(x_i_k1, x_j_k1, beta_j) * beta_j *
-                       (3 - L2_u * L2_u) * m_j;
+      d_rho_k1_dx_u += dN_uj * m_j;
+      D_E_grad_Dq_u +=
+          (dN_uj * beta_j * (3.0 - L2_u2) - N_uj * beta_j * 2.0 * u) * m_j;
     }
 
-    //! @brief Compute the double-well potential energy term
-    Eigen::Vector3d D_E_pot_Dq_u =
-        (1.0 / 4.0) * rho_k1_i * (rho_k1_i - 1) * (rho_k1_i - 1);
+    //! @brief Double-well potential chain rule: W'(rho) * drho/dq
+    PetscScalar W_prime =
+        (1.0 / 4.0) * (rho_k1_u - 1.0) * (3.0 * rho_k1_u - 1.0);
+    Eigen::Vector3d D_E_pot_Dq_u = W_prime * d_rho_k1_dx_u;
 
-    //! @brief Compute the local contributuon to the JKO functional gradient
-    Eigen::Vector3d D_JKO_Dq_u = (1.0 / Delta_t) * D_W2_Dq_u * m_u +
+    //! @brief Local contribution to the JKO functional gradient
+    Eigen::Vector3d D_JKO_Dq_u = (Dphi / Delta_t) * m_u +
                                  (varepsilon / 2.0) * D_E_grad_Dq_u * m_u +
                                  (1.0 / varepsilon) * D_E_pot_Dq_u * m_u;
 

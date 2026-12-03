@@ -57,6 +57,10 @@ logs
 /examples/sphere/outputs
 /examples/sphere/exe
 
+/examples/alloy/build
+/examples/alloy/outputs
+/examples/alloy/exe
+
 # Test enviroment for istorage
 /test/istorage/build
 /test/istorage/exe-tasting-SOLERA
