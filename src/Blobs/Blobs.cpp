@@ -245,6 +245,11 @@ static PetscErrorCode InitializeBlobs_DMDA(DM *blobs_data,
   PetscCall(DMSwarmGetField(*blobs_data, "idx-bcc-beta", NULL, NULL,
                             (void **)&idx_bcc_beta_ptr));
 
+  //! @brief type_ptr: particle type (species) from the .dump file
+  PetscInt *type_ptr;
+  PetscCall(
+      DMSwarmGetField(*blobs_data, "type", NULL, NULL, (void **)&type_ptr));
+
   //! Set information from the .dump file
   for (PetscInt local_site_i = 0; local_site_i < n_particles_local;
        local_site_i++) {
@@ -256,6 +261,8 @@ static PetscErrorCode InitializeBlobs_DMDA(DM *blobs_data,
     ghost_ptr[local_site_i] = 0;
 
     box_idx_ptr[local_site_i] = 0;
+
+    type_ptr[local_site_i] = (PetscInt)Simulation_file.type[site_i];
 
     for (int alpha = 0; alpha < dim; alpha++) {
       mean_q_ptr[local_site_i * dim + alpha] =
@@ -318,6 +325,8 @@ static PetscErrorCode InitializeBlobs_DMDA(DM *blobs_data,
                                 (void **)&idx_bcc_mean_q_ptr));
   PetscCall(DMSwarmRestoreField(*blobs_data, "idx-bcc-beta", NULL, NULL,
                                 (void **)&idx_bcc_beta_ptr));
+  PetscCall(
+      DMSwarmRestoreField(*blobs_data, "type", NULL, NULL, (void **)&type_ptr));
 
   PetscFunctionReturn(PETSC_SUCCESS);
 }
@@ -407,6 +416,9 @@ PetscErrorCode Simulation::initialize(const dump_file &Simulation_file,
   //! Boundary condition idex for the shape of the distribution
   PetscCall(DMSwarmRegisterPetscDatatypeField(blobs_data, "idx-bcc-beta", 1,
                                               PETSC_INT));
+
+  //! Particle type (dump column "type"), e.g. the species of a cell
+  PetscCall(DMSwarmRegisterPetscDatatypeField(blobs_data, "type", 1, PETSC_INT));
 
   //!
   PetscCall(DMSwarmFinalizeFieldRegister(blobs_data));

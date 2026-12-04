@@ -1,9 +1,14 @@
 /**
  * @file alloy.cpp
  * @author Miguel Molinos (migmolper)
- * @brief Cahn-Hilliard alloy example driven by the JKO mass-transport solver.
+ * @brief Two-species nonlocal Cahn-Hilliard blob example.
  * @version 0.1
- * @date 2026-03-12
+ * @date 2026-12-03
+ *
+ * Random mixed initial configuration of species A (type 1) and B (type 2) in
+ * a periodic box, evolved with the JKO scheme of the revised working notes,
+ * Sec. 6. With gamma, 1 > beta_c (self-adhesion stronger than
+ * cross-adhesion) the populations sort.
  *
  * @copyright Copyright (c) 2026
  *
@@ -37,31 +42,25 @@ extern PetscInt size_MPI_Y;
 extern PetscInt size_MPI_Z;
 
 //! Set help message
-const char help[] = "BLOB3D Cahn-Hilliard alloy example";
+const char help[] = "BLOB3D two-species alloy example";
 
 /********************************************************************************/
 
 int main(int argc, char **argv) {
 
   const char OutputFolder[MAXC] = "outputs";
-  char SimulationFile[MAXC] = "inputs/Sphere-R-20.dump";
+  char SimulationFile[MAXC] = "inputs/alloy.dump";
   char OutputFile[MAXC];
-
-  ndiv_mesh_X = 60;
-  ndiv_mesh_Y = 60;
-  ndiv_mesh_Z = 60;
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   HPC libs
   - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-//! Initialize MPI
 #if USE_MPI
   MPI_Init(&argc, &argv);
   MPI_Comm_size(MPI_COMM_WORLD, &size_MPI);
   MPI_Comm_rank(MPI_COMM_WORLD, &rank_MPI);
 #endif
 
-  //! Initialize PETSc/SLEPc
   PetscFunctionBeginUser;
 #ifdef USE_SLEPC
   SlepcInitialize(&argc, &argv, (char *)0, help);
@@ -69,59 +68,68 @@ int main(int argc, char **argv) {
   PetscInitialize(&argc, &argv, 0, help);
 #endif
 
+  if (argc < 16) {
+    PetscCall(PetscPrintf(
+        PETSC_COMM_WORLD,
+        "Usage: exe NX NY NZ steps kappa alpha gamma beta_c nu sigma delta "
+        "cutoff Delta_t m_p ndiv [TAO options]\n"));
+    PetscFinalize();
+    return 1;
+  }
+
   size_MPI_X = atoi(argv[1]);
   size_MPI_Y = atoi(argv[2]);
   size_MPI_Z = atoi(argv[3]);
-  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "Number of MPI divisions: %i %i %i\n",
-                        size_MPI_X, size_MPI_Y, size_MPI_Z));
-
   PetscInt NumberSteps = atoi(argv[4]);
-  PetscCall(
-      PetscPrintf(PETSC_COMM_WORLD, "Number of steps: %i\n", NumberSteps));
 
-  PetscScalar varepsilon = atof(argv[5]);
-  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "varepsilon: %f\n", varepsilon));
+  CellSortingParameters params;
+  params.kappa = atof(argv[5]);
+  params.alpha = atof(argv[6]);
+  params.gamma = atof(argv[7]);
+  params.beta_c = atof(argv[8]);
+  params.nu = atof(argv[9]);
+  params.sigma = atof(argv[10]);
+  params.type_A = 1;
+  params.type_B = 2;
 
-  PetscScalar kappa = atof(argv[6]);
-  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "kappa: %f\n", kappa));
+  //! Blob width delta (std. dev. of phi_delta), beta = 1/(2 delta^2)
+  PetscScalar delta = atof(argv[11]);
+  PetscScalar beta_value = 1.0 / (2.0 * delta * delta);
 
-  PetscScalar Delta_r = atof(argv[7]);
-  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "Delta_r: %f\n", Delta_r));
+  //! Neighbour cutoff = ghost buffer width (~3 max(delta, sqrt(2) sigma))
+  PetscScalar cutoff = atof(argv[12]);
 
-  PetscScalar Delta_t = atof(argv[8]);
-  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "Delta_t: %f\n", Delta_t));
+  PetscScalar Delta_t = atof(argv[13]);
+  PetscScalar m_p = atof(argv[14]);
 
-  PetscScalar m_p = atof(argv[9]);
-  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "m_p: %f\n", m_p));
+  ndiv_mesh_X = atoi(argv[15]);
+  ndiv_mesh_Y = ndiv_mesh_X;
+  ndiv_mesh_Z = ndiv_mesh_X;
 
-  //! Initialize beta
-  PetscScalar beta_value = 1.0 / DSQR(Delta_r);
-  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "beta_value: %f\n", beta_value));
+  PetscCall(PetscPrintf(
+      PETSC_COMM_WORLD,
+      "MPI divisions: %i %i %i | steps: %i\n"
+      "kappa = %g, alpha = %g, gamma = %g, beta_c = %g, nu = %g, sigma = %g\n"
+      "delta = %g (beta = %g), cutoff = %g, Delta_t = %g, m_p = %g\n",
+      size_MPI_X, size_MPI_Y, size_MPI_Z, NumberSteps, params.kappa,
+      params.alpha, params.gamma, params.beta_c, params.nu, params.sigma,
+      delta, beta_value, cutoff, Delta_t, m_p));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
       Read information from dump file
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   dump_file Simulation_dump_data = DMSwarmBlobsReadDump(SimulationFile);
 
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Initialize blob simulation
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   Simulation simulation;
   PetscCall(simulation.initialize(Simulation_dump_data,
-                                  BackgroundMeshType::DMDA_mesh, Delta_r));
+                                  BackgroundMeshType::DMDA_mesh, cutoff));
 
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Free dump data
-  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   DMSwarmBlobsFreeDump(&Simulation_dump_data);
 
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Output data
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   PetscCall(DMView(simulation.dm(), PETSC_VIEWER_STDOUT_WORLD));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Set beta, mass and mean momentum value
+    Set beta (fixed blob width), mass and momentum
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   Vec beta;
   PetscCall(DMSwarmCreateGlobalVectorFromField(simulation.dm(), "beta", &beta));
@@ -141,53 +149,39 @@ int main(int argc, char **argv) {
   PetscCall(DMSwarmDestroyGlobalVectorFromField(simulation.dm(), "mean-p", &P));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   Create ghost blobs and topology
+   Ghost blobs and neighbours: the nonlocal kernel omega_sigma needs a
+   neighbour radius longer than the default 1/sqrt(beta)
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  PetscCall(simulation.generate_topology(Delta_r));
+  simulation.set_neighbor_cutoff(cutoff);
+  PetscCall(simulation.generate_topology(cutoff));
 
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Initialize equations (periodic domain: null barrier)
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  CahnHilliardEquations system_equations(varepsilon, kappa);
+  CahnHilliardEquations system_equations(params);
   BC_None boundary_conditions;
 
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Outputs initial configuration
-  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   snprintf(OutputFile, MAXC, "%s/alloy-%i.vtp", OutputFolder, 0);
   PetscCall(DMSwarmBlobsViewVtk(simulation, OutputFile));
 
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   Update mean position
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  for (unsigned int i = 1; i < NumberSteps; i++) {
+  for (PetscInt i = 1; i < NumberSteps; i++) {
 
-    //! Run Cahn-Hilliard blob solver
+    PetscCall(PetscPrintf(PETSC_COMM_WORLD, "Step %" PetscInt_FMT "\n", i));
+
     PetscCall(Mass_Trasport_Advection_Diffusion(
-        Delta_t, simulation, system_equations, boundary_conditions, Delta_r));
+        Delta_t, simulation, system_equations, boundary_conditions, cutoff));
 
-    //! Update simulation topology
-    PetscCall(simulation.regenerate_topology(Delta_r));
+    PetscCall(simulation.regenerate_topology(cutoff));
 
-    //! Output
     snprintf(OutputFile, MAXC, "%s/alloy-%i.vtp", OutputFolder, i);
     PetscCall(DMSwarmBlobsViewVtk(simulation, OutputFile));
   }
 
-  //! Destroy list of neighbors and other important information
   PetscCall(simulation.destroy_topology());
 
-/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-  Finalice HPC libs
-  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-//! Finalize PETSc/SLEPs
 #ifdef USE_SLEPC
   SlepcFinalize();
 #else
   PetscFinalize();
 #endif
 
-//! Finalize MPI
 #ifdef USE_MPI
   MPI_Finalize();
 #endif

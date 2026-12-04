@@ -181,9 +181,14 @@ typedef struct dump_file {
   /** @param xi: Molar fraction (mean occupancy) */
   double *xi;
 
+  /** @param type: Particle type (dump column "type"), e.g. cell species */
+  int *type;
+
 } dump_file;
 
 /*******************************************************/
+
+class Simulation;
 
 /**
  * @brief Abstract base class for user-defined JKO / mass-transport equations.
@@ -195,6 +200,36 @@ typedef struct dump_file {
 class GoverningEquations {
 public:
   virtual ~GoverningEquations() {}
+
+  /**
+   * @brief Hook called by the JKO solver once the swarm layout is fixed for
+   * the step (after ghosts/neighbors are rebuilt) and before the solver takes
+   * any DMSwarm field, so the equations may get/restore any field here. A
+   * field kept open until end_JKO must not be one the solver uses (mean-q,
+   * rho, beta, mass, box-idx, local-idx).
+   *
+   * Equations that need extra per-particle DMSwarm fields (e.g. the species
+   * "type" of the two-species model) can get them here. Local index i of the
+   * ghosted vectors passed to the evaluate_* methods is the DMSwarm index i
+   * (owned particles first, ghosts after). Default: no-op.
+   *
+   * @param simulation Simulation (DMSwarm with owned + ghost particles,
+   * number of owned particles, neighbour cutoff)
+   */
+  virtual PetscErrorCode begin_JKO(Simulation &simulation) {
+    (void)simulation;
+    return PETSC_SUCCESS;
+  }
+
+  /**
+   * @brief Hook called by the JKO solver at the end of the step, before the
+   * swarm is modified again. Must restore anything obtained in begin_JKO.
+   * Default: no-op.
+   */
+  virtual PetscErrorCode end_JKO(Simulation &simulation) {
+    (void)simulation;
+    return PETSC_SUCCESS;
+  }
 
   /**
    * @brief Reconstruct the discrete density measure from particle data.
@@ -339,7 +374,7 @@ public:
 //! Angular dependant potential cutoff
 #define r_cutoff_default 6
 
-#define maxneigh 500
+#define maxneigh 2000
 
 /*
   Math macros

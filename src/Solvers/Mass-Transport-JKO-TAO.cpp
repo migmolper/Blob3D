@@ -288,6 +288,13 @@ static PetscErrorCode JKO_Diffusion(PetscReal dt, Simulation &simulation,
 
   PetscFunctionBeginUser;
 
+  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+     Let the equations bind extra per-particle fields (e.g. species).
+     Called before this function takes any DMSwarm field, so the equations
+     may read (and restore) any field they need.
+    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+  PetscCall(system_equations.begin_JKO(simulation));
+
   unsigned int dim = NumberDimensions;
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -573,6 +580,7 @@ static PetscErrorCode JKO_Diffusion(PetscReal dt, Simulation &simulation,
   PetscCall(VecGhostUpdateBegin(X_k1, INSERT_VALUES, SCATTER_FORWARD));
   PetscCall(VecGhostUpdateEnd(X_k1, INSERT_VALUES, SCATTER_FORWARD));
   PetscCall(VecEnforceGhostBlobsPeriodic(X_k1, box_idx_ptr, background_mesh));
+
   PetscCall(DMSwarmRestoreField(simulation.dm(), "mean-q", NULL, NULL,
                                 (void **)&mean_q_ptr));
 
@@ -630,6 +638,9 @@ static PetscErrorCode JKO_Diffusion(PetscReal dt, Simulation &simulation,
   PetscCall(MatFDColoringDestroy(&fdcoloring));
 #endif
   PetscCall(TaoDestroy(&tao_min_JKO));
+
+  //! Release whatever the equations bound in begin_JKO
+  PetscCall(system_equations.end_JKO(simulation));
 
   PetscFunctionReturn(PETSC_SUCCESS);
 }

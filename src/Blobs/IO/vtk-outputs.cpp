@@ -121,6 +121,13 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
   PetscCall(DMSwarmGetField(blob_data, DMSwarmField_rank, NULL, NULL,
                             (void **)&rank_ptr));
 
+  /*! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+     Particle type (species)
+   - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+  PetscInt *type_ptr;
+  PetscCall(
+      DMSwarmGetField(blob_data, "type", NULL, NULL, (void **)&type_ptr));
+
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Calculate the local number of ghost particles
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
@@ -141,12 +148,14 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
   std::vector<double> local_beta;      // 1 * numSitesLocal
   std::vector<int> local_idx_beta_bcc; // 1 * numSitesLocal
   std::vector<int> local_rank;         // 1 * numSitesLocal
+  std::vector<int> local_type;         // 1 * numSitesLocal
 
   local_pos.reserve(dim * numSitesLocal);
   local_xi.reserve(numSitesLocal);
   local_beta.reserve(numSitesLocal);
   local_idx_beta_bcc.reserve(numSitesLocal);
   local_rank.reserve(numSitesLocal);
+  local_type.reserve(numSitesLocal);
 
   for (PetscInt i = 0; i < numSitesLocal; ++i) {
 
@@ -160,6 +169,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
     local_beta.push_back(PetscRealPart(beta_ptr[i]));
     local_idx_beta_bcc.push_back(static_cast<int>(idx_beta_bcc_ptr[i]));
     local_rank.push_back(static_cast<int>(rank_ptr[i]));
+    local_type.push_back(static_cast<int>(type_ptr[i]));
   }
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -193,6 +203,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
   std::vector<double> global_beta;
   std::vector<int> global_idx_beta_bcc;
   std::vector<int> global_rank;
+  std::vector<int> global_type;
 
   std::vector<int> recvcounts_pos, displs_pos;
 
@@ -202,6 +213,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
     global_beta.resize(numSitesGlobal);
     global_idx_beta_bcc.resize(numSitesGlobal);
     global_rank.resize(numSitesGlobal);
+    global_type.resize(numSitesGlobal);
 
     recvcounts_pos.resize(size);
     displs_pos.resize(size);
@@ -238,6 +250,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
   gatherv_scalar_double(local_beta, global_beta);
   gatherv_scalar_int(local_idx_beta_bcc, global_idx_beta_bcc);
   gatherv_scalar_int(local_rank, global_rank);
+  gatherv_scalar_int(local_type, global_type);
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Rank 0 builds vtkPolyData and writes a single .vtp file
@@ -261,6 +274,10 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
     rank_arr->SetNumberOfComponents(1);
     rank_arr->SetName("rank");
 
+    auto type_arr = vtkSmartPointer<vtkIntArray>::New();
+    type_arr->SetNumberOfComponents(1);
+    type_arr->SetName("type");
+
     for (PetscInt i = 0; i < numSitesGlobal; ++i) {
       points->InsertNextPoint(global_pos[i * dim + 0], global_pos[i * dim + 1],
                               global_pos[i * dim + 2]);
@@ -269,6 +286,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
       beta_arr->InsertNextValue(global_beta[i]);
       idx_beta_bcc_arr->InsertNextValue(global_idx_beta_bcc[i]);
       rank_arr->InsertNextValue(global_rank[i]);
+      type_arr->InsertNextValue(global_type[i]);
     }
 
     vtkSmartPointer<vtkPolyData> polydata = vtkSmartPointer<vtkPolyData>::New();
@@ -277,6 +295,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
     polydata->GetPointData()->AddArray(beta_arr);
     polydata->GetPointData()->AddArray(idx_beta_bcc_arr);
     polydata->GetPointData()->AddArray(rank_arr);
+    polydata->GetPointData()->AddArray(type_arr);
 
     vtkSmartPointer<vtkXMLPolyDataWriter> writer =
         vtkSmartPointer<vtkXMLPolyDataWriter>::New();
@@ -318,6 +337,9 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
 
   PetscCall(DMSwarmRestoreField(blob_data, DMSwarmField_rank, NULL, NULL,
                                 (void **)&rank_ptr));
+
+  PetscCall(DMSwarmRestoreField(blob_data, "type", NULL, NULL,
+                                (void **)&type_ptr));
 
   PetscFunctionReturn(PETSC_SUCCESS);
 }

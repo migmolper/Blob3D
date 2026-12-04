@@ -258,6 +258,24 @@ class Simulation {
   const NeighborTopology& topology() const { return topology_; }
 
   /**
+   * @brief Set a fixed radius for the neighbour search.
+   *
+   * By default (cutoff <= 0) the neighbours of particle i are searched within
+   * 1/sqrt(beta_i). Nonlocal kernels (e.g. omega_sigma in the Cahn-Hilliard
+   * and cell-sorting models) need a longer range, about
+   * 3 max(delta, sqrt(2) sigma). The ghost buffer width passed to
+   * generate_topology/regenerate_topology must be at least this cutoff.
+   *
+   * @param cutoff Neighbour search radius (<= 0 restores the default)
+   */
+  void set_neighbor_cutoff(double cutoff) { neighbor_cutoff_ = cutoff; }
+
+  /**
+   * @brief Fixed neighbour search radius (<= 0: use 1/sqrt(beta_i))
+   */
+  double neighbor_cutoff() const { return neighbor_cutoff_; }
+
+  /**
    * @brief Access the thermodynamic environment
    */
   Environment& env() { return env_; }
@@ -297,6 +315,9 @@ class Simulation {
 
   //! @param env_: Environmental thermo-chemo-mechanical variables
   Environment env_;
+
+  //! @param neighbor_cutoff_: Fixed neighbour radius (<= 0: 1/sqrt(beta_i))
+  double neighbor_cutoff_{0.0};
 };
 
 #endif /* BLOB3D_SIMULATION_HPP */

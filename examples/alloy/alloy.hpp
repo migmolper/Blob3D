@@ -3,7 +3,7 @@
  * @author Miguel Molinos (@migmolper)
  * @brief Null boundary condition for periodic alloy domains.
  * @version 0.1
- * @date 2026-03-12
+ * @date 2026-12-03
  *
  * @copyright Copyright (c) 2026
  *

@@ -77,3 +77,7 @@ logs
 .idea/
 .vscode/
 *.sw*
+/examples/cell-sorting/build
+/examples/cell-sorting/outputs
+/examples/cell-sorting/inputs
+/examples/cell-sorting/exe
