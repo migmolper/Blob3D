@@ -1,5 +1,5 @@
 /**
- * @file Boundaries/particle-exchange.cpp
+ * @file Boundaries/Neumann.cpp
  * @author Miguel Molinos ([migmolper](https://github.com/migmolper))
  * @brief Particle injection / removal for Dirichlet and Neumann boundaries.
  * @version 0.1
@@ -8,19 +8,9 @@
  * @copyright Copyright (c) 2026
  */
 
-#include "Boundaries/particle-exchange.hpp"
+#include "Boundaries/Neumann.hpp"
 
-#include "Mesh/Coordinates.hpp"
-#include "Simulation.hpp"
-#include <algorithm>
 #include <cmath>
-#include <numeric>
-#include <vector>
-#ifdef USE_MPI
-#include <mpi.h>
-#endif
-
-extern PetscMPIInt rank_MPI;
 
 /********************************************************************************/
 

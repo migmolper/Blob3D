@@ -1,3 +1,7 @@
+#include "Boundaries/Dirichlet.hpp"
+
+#include <cmath>
+
 /********************************************************************************/
 
 PetscInt DirichletParticleBC::target_particles() const {

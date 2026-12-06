@@ -698,9 +698,9 @@ static PetscErrorCode compute_F0_and_RHS(Tao tao, Vec X_k1,
     Compute internal energy: JKO and barrier potential terms
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   *JKO_system = 0.0;
-  PetscCall(system_equations.evaluate_JKO(JKO_system, Delta_t, rho_k1, X_k1,
-                                          X_k, beta_k1, beta_k, mass,
-                                          blob_topology));
+  PetscCall(system_equations.evaluate_JKO(
+      JKO_system, Delta_t, rho_k1, X_k1, X_k, beta_k1, beta_k, mass,
+      blob_topology, boundary_conditions));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Set the RHS to {mean_q_ref - mean_q}. This allow us to enforce the
@@ -709,7 +709,8 @@ static PetscErrorCode compute_F0_and_RHS(Tao tao, Vec X_k1,
    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   //! Evaluate the RHS of the JKO system
   PetscCall(system_equations.evaluate_D_JKO_Dq(
-      D_JKO_Dx, Delta_t, rho_k1, X_k1, X_k, beta_k1, mass, blob_topology));
+      D_JKO_Dx, Delta_t, rho_k1, X_k1, X_k, beta_k1, mass, blob_topology,
+      boundary_conditions));
 
   //! Update the ghost values of the RHS vector
   PetscCall(VecGhostUpdateBegin(D_JKO_Dx, INSERT_VALUES, SCATTER_FORWARD));
@@ -793,7 +794,8 @@ PetscErrorCode compute_RHS(Tao tao, Vec X_k1, Vec D_JKO_Dq, void *ctx) {
     to update RHS vector Y = {DV_Dmeanq} and enforce boundary conditions
    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   PetscCall(system_equations.evaluate_D_JKO_Dq(
-      D_JKO_Dq, Delta_t, rho_k1, X_k1, X_k, beta_k1, mass, blob_topology));
+      D_JKO_Dq, Delta_t, rho_k1, X_k1, X_k, beta_k1, mass, blob_topology,
+      boundary_conditions));
 
   PetscCall(VecGhostUpdateBegin(D_JKO_Dq, INSERT_VALUES, SCATTER_FORWARD));
   PetscCall(VecGhostUpdateEnd(D_JKO_Dq, INSERT_VALUES, SCATTER_FORWARD));

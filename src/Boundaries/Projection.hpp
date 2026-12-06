@@ -1,5 +1,5 @@
 /**
- * @file Boundaries/particle-exchange.hpp
+ * @file Boundaries/Projection.hpp
  * @author Miguel Molinos ([migmolper](https://github.com/migmolper))
  * @brief Dirichlet / Neumann boundary conditions enforced by particle
  * injection and removal in a boundary layer.
@@ -29,26 +29,7 @@
 #define PROJECTION_HPP
 
 #include "Macros.hpp"
-#include <Eigen/Dense>
-#include <random>
-#include <string>
 #include <vector>
-
-/*******************************************************/
-
-/**
- * @brief Properties assigned to newly injected particles
- */
-struct ParticleTemplate {
-  //! @param mass: particle mass m_p
-  double mass{0.0};
-  //! @param beta: width parameter of the Gaussian blob
-  double beta{0.0};
-  //! @param rho: initial value of the density field (recomputed by the solver)
-  double rho{0.0};
-};
-
-/*******************************************************/
 
 class Simulation;
 

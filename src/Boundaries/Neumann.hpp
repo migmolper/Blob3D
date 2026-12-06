@@ -1,6 +1,17 @@
 
 
 /**
+ * @file Boundaries/Neumann.hpp
+ * @brief Neumann condition enforced by particle injection / removal.
+ */
+
+#ifndef NEUMANN_PARTICLE_BC_HPP
+#define NEUMANN_PARTICLE_BC_HPP
+
+#include "Macros.hpp"
+#include <string>
+
+/**
  * @brief Neumann condition: prescribed mass flux through A_l.
  *
  * @p flux is the mass per unit area and unit time *entering* the domain
@@ -36,4 +47,4 @@ private:
   double pending_{0.0};
 };
 
-/*******************************************************/
+#endif /* NEUMANN_PARTICLE_BC_HPP */

@@ -1,3 +1,7 @@
+#include "box.hpp"
+
+#include <random>
+
 BoxRegion::BoxRegion(const Eigen::Vector3d &lo, const Eigen::Vector3d &hi,
                      int normal_dir)
     : lo_(lo), hi_(hi), normal_dir_(normal_dir) {}

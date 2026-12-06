@@ -1,6 +1,6 @@
 
 
-#include "Boundaries/sphere.hpp"
+#include "sphere.hpp"
 
 #include "petscsys.h"
 #include "petscvec.h"
@@ -24,7 +24,7 @@ extern PetscMPIInt rank_MPI;
 /************************************************************************/
 
 PetscErrorCode BC_Sphere::add_barrier_potential(PetscScalar *V,
-                                                const Eigen::Vector3d x_u_k1) {
+                                                const Eigen::Vector3d x_u_k1) const {
   PetscFunctionBeginUser;
 
   //! @brief Compute the distance between the particle and the center of the
@@ -40,11 +40,9 @@ PetscErrorCode BC_Sphere::add_barrier_potential(PetscScalar *V,
 /************************************************************************/
 
 PetscErrorCode BC_Sphere::add_barrier_forces(Eigen::Vector3d &D_V_Dq_u,
-                                             const Eigen::Vector3d x_u_k1) {
+                                             const Eigen::Vector3d x_u_k1) const {
 
   PetscFunctionBeginUser;
-
-  unsigned int dim = NumberDimensions;
 
   //! @brief Compute the distance between the particle and the center of the
   //! sphere

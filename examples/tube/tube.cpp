@@ -1,5 +1,5 @@
 /**
- * @file Boundaries/tube.cpp
+ * @file examples/tube/tube.cpp
  * @author Miguel Molinos ([migmolper](https://github.com/migmolper))
  * @brief Barrier potential confining particles to a circular tube.
  * @version 0.1
@@ -8,7 +8,8 @@
  * @copyright Copyright (c) 2026
  */
 
-#include "Boundaries/tube.hpp"
+#include "tube.hpp"
+#include <cmath>
 
 #include "petscsys.h"
 #include "petscvec.h"
@@ -46,7 +47,7 @@ Eigen::Vector3d BC_Tube::penetration(const Eigen::Vector3d &x) const {
 /************************************************************************/
 
 PetscErrorCode BC_Tube::add_barrier_potential(PetscScalar *V,
-                                              const Eigen::Vector3d x_u_k1) {
+                                              const Eigen::Vector3d x_u_k1) const {
   PetscFunctionBeginUser;
 
   *V = 0.5 * penalty * penetration(x_u_k1).squaredNorm();
@@ -57,10 +58,8 @@ PetscErrorCode BC_Tube::add_barrier_potential(PetscScalar *V,
 /************************************************************************/
 
 PetscErrorCode BC_Tube::add_barrier_forces(Eigen::Vector3d &D_V_Dq_u,
-                                           const Eigen::Vector3d x_u_k1) {
+                                           const Eigen::Vector3d x_u_k1) const {
   PetscFunctionBeginUser;
-
-  const unsigned int dim = NumberDimensions;
 
   D_V_Dq_u = penalty * penetration(x_u_k1);
 

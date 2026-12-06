@@ -1,4 +1,13 @@
-/*******************************************************/
+/**
+ * @file examples/box/box.hpp
+ * @brief Axis-aligned box used as a particle-exchange layer.
+ */
+
+#ifndef BOX_REGION_HPP
+#define BOX_REGION_HPP
+
+#include "Macros.hpp"
+#include <random>
 
 /**
  * @brief Axis-aligned box layer [xmin,xmax]x[ymin,ymax]x[zmin,zmax].
@@ -20,3 +29,5 @@ private:
   Eigen::Vector3d lo_, hi_;
   int normal_dir_;
 };
+
+#endif /* BOX_REGION_HPP */

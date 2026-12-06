@@ -1,5 +1,5 @@
 /**
- * @file Boundaries/tube.hpp
+ * @file examples/tube/tube.hpp
  * @author Miguel Molinos ([migmolper](https://github.com/migmolper))
  * @brief Barrier potential confining particles to a circular tube.
  * @version 0.1
@@ -22,6 +22,7 @@
 #define BC_TUBE_HPP
 
 #include "Macros.hpp"
+#include <random>
 
 class BC_Tube : public boundaryCondition {
 public:
@@ -39,11 +40,11 @@ public:
 
   ~BC_Tube() override {}
 
-  PetscErrorCode add_barrier_potential(PetscScalar *JKO_system, const Vec x_k1,
-                                       const Vec mass) override;
+  PetscErrorCode add_barrier_potential(PetscScalar *V,
+                                       const Eigen::Vector3d x_u_k1) const override;
 
-  PetscErrorCode add_barrier_forces(Vec D_JKO_Dq, const Vec x_k1,
-                                    const Vec mass) override;
+  PetscErrorCode add_barrier_forces(Eigen::Vector3d &D_V_Dq_u,
+                                    const Eigen::Vector3d x_u_k1) const override;
 
   /** @brief Penetration vector d such that Psi = C/2 |d|^2, dPsi/dx = C d */
   Eigen::Vector3d penetration(const Eigen::Vector3d &x) const;
@@ -55,9 +56,6 @@ public:
   PetscScalar z_hi;
   PetscScalar penalty;
 };
-
-#endif /* BC_TUBE_HPP */
-
 
 /*******************************************************/
 
@@ -90,3 +88,5 @@ private:
   Eigen::Vector3d origin_, axis_, e1_, e2_;
   double s_min_, s_max_, radius_;
 };
+
+#endif /* BC_TUBE_HPP */

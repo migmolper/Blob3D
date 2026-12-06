@@ -12,7 +12,7 @@
 #include "Simulation.hpp"
 
 #include "Blobs/Ghosts.hpp"
-#include "Boundaries/particle-exchange.hpp"
+#include "Boundaries/Projection.hpp"
 #include "Blobs/Neighbors.hpp"
 #include "Mesh/Boundary-Conditions.hpp"
 #include "Mesh/Coordinates.hpp"

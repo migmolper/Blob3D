@@ -15,6 +15,9 @@
 #include "petscis.h"
 #include <Eigen/Dense>
 #include <iostream>
+#include <random>
+#include <string>
+#include <utility>
 #include <petsc/private/dmimpl.h>
 #include <petscao.h>
 #include <petscdm.h>
@@ -185,6 +188,8 @@ typedef struct dump_file {
 
 /*******************************************************/
 
+class boundaryCondition;
+
 /**
  * @brief Abstract base class for user-defined JKO / mass-transport equations.
  *
@@ -217,7 +222,8 @@ public:
   evaluate_JKO(PetscScalar *JKO_system, PetscScalar Delta_t, const Vec rho,
                const Vec q_k1, const Vec q_k, const Vec beta_k1,
                const Vec beta_k, const Vec mass,
-               const ParticleTopology *particle_topology) = 0;
+               const ParticleTopology *particle_topology,
+               const boundaryCondition &boundary_conditions) = 0;
 
   /**
    * @brief Evaluate the position gradient of the discrete JKO functional.
@@ -225,8 +231,8 @@ public:
   virtual PetscErrorCode
   evaluate_D_JKO_Dq(Vec D_JKO_Dq, PetscScalar Delta_t, const Vec rho_k1,
                     const Vec x_k1, const Vec x_k, const Vec beta_k1,
-                    const Vec mass,
-                    const ParticleTopology *particle_topology) = 0;
+                    const Vec mass, const ParticleTopology *particle_topology,
+                    const boundaryCondition &boundary_conditions) = 0;
 };
 
 /*******************************************************/
@@ -239,13 +245,13 @@ public:
    * @brief Add the barrier potential
    */
   virtual PetscErrorCode
-  add_barrier_potential(PetscScalar *V, const Eigen::Vector3d x_u_k1) = 0;
+  add_barrier_potential(PetscScalar *V, const Eigen::Vector3d x_u_k1) const = 0;
 
   /**
    * @brief Add the barrier forces to the JKO system.
    */
   virtual PetscErrorCode add_barrier_forces(Eigen::Vector3d &D_V_Dq_u,
-                                            const Eigen::Vector3d x_u_k1) = 0;
+                                            const Eigen::Vector3d x_u_k1) const = 0;
 };
 
 /*******************************************************/
@@ -269,6 +275,23 @@ public:
 
   /** @brief Area of the boundary patch |A_l| the layer is attached to */
   virtual double base_area() const = 0;
+};
+
+/*******************************************************/
+
+/**
+ * @brief Properties assigned to newly injected particles.
+ *
+ * Geometry-free: the example chooses where particles are created
+ * (ParticleRegion) and the library only copies these values onto them.
+ */
+struct ParticleTemplate {
+  //! @param mass: particle mass m_p
+  double mass{0.0};
+  //! @param beta: width parameter of the Gaussian blob
+  double beta{0.0};
+  //! @param rho: initial value of the density field (recomputed by the solver)
+  double rho{0.0};
 };
 
 /*******************************************************/

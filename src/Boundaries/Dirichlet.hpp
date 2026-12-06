@@ -1,4 +1,15 @@
 /**
+ * @file Boundaries/Dirichlet.hpp
+ * @brief Dirichlet condition enforced by particle injection / removal.
+ */
+
+#ifndef DIRICHLET_PARTICLE_BC_HPP
+#define DIRICHLET_PARTICLE_BC_HPP
+
+#include "Macros.hpp"
+#include <string>
+
+/**
  * @brief Dirichlet condition rho = g on A_l (thermodynamic equilibrium with
  * an external chemical potential, g = mu^{-1}(mu_ext)).
  *
@@ -32,4 +43,4 @@ private:
   double rho_bar_;
 };
 
-/*******************************************************/
+#endif /* DIRICHLET_PARTICLE_BC_HPP */

@@ -75,6 +75,9 @@ logs
 /test/hercules/build 
 /test/hercules/exe-tasting-SOLERA
 
+!/configs/MM/configure.sh
+!/configs/MM/CMakeLists.txt
+
 # The file containing environment variables 
 .env    
 .cache

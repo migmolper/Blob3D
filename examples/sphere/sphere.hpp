@@ -1,5 +1,5 @@
 /**
- * @file Boundaries/sphere.hpp
+ * @file examples/sphere/sphere.hpp
  * @author Miguel Molinos (@migmolper)
  * @brief Sphere boundary condition.
  * @version 0.1
@@ -40,7 +40,7 @@ public:
    * @return PetscErrorCode
    */
   PetscErrorCode add_barrier_potential(PetscScalar *V,
-                                       const Eigen::Vector3d x_u_k1) override;
+                                       const Eigen::Vector3d x_u_k1) const override;
 
   /**
    * @brief Add the barrier forces to the JKO system
@@ -50,7 +50,7 @@ public:
    * @return PetscErrorCode
    */
   PetscErrorCode add_barrier_forces(Eigen::Vector3d &D_V_Dq_u,
-                                    const Eigen::Vector3d x_u_k1) override;
+                                    const Eigen::Vector3d x_u_k1) const override;
 
 public:
   /** @brief Radius of the sphere */

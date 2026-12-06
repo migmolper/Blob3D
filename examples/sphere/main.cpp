@@ -14,7 +14,7 @@
 #include "Blobs/IO/dump-inputs.hpp"
 #include "Blobs/IO/vtk-outputs.hpp"
 #include "Blobs/Neighbors.hpp"
-#include "Boundaries/sphere.hpp"
+#include "sphere.hpp"
 #include "Macros.hpp"
 #include "Potentials/Advection-Diff-OpenMP.hpp"
 #include "Solvers/Mass-Transport-JKO-TAO.hpp"

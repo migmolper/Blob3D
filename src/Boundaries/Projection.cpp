@@ -9,8 +9,15 @@
  * 
  */
 
-#include "Projection.hpp"
-#include "Macros.hpp"
+#include "Boundaries/Projection.hpp"
+
+#include "Mesh/Coordinates.hpp"
+#include "Simulation.hpp"
+#include "Variables.hpp"
+#include <algorithm>
+#include <numeric>
+#include <random>
+#include <vector>
 
 static bool InLocalReferencePartition(const PetscReal norm[3],
                                       const PetscReal lmin_ref[3],
