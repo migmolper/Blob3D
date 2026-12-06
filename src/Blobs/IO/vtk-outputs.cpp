@@ -107,6 +107,13 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
   PetscCall(
       DMSwarmGetField(blob_data, "beta", NULL, NULL, (void **)&beta_ptr));
 
+  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    Get the birth time (injection time) of each particle
+    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+  PetscReal *birth_ptr;
+  PetscCall(DMSwarmGetField(blob_data, "birth-time", NULL, NULL,
+                            (void **)&birth_ptr));
+
   /*! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
      Index for the thermal bcc
    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
@@ -139,12 +146,14 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
   std::vector<double> local_pos;       // dim * numSitesLocal
   std::vector<double> local_xi;        // 1 * numSitesLocal
   std::vector<double> local_beta;      // 1 * numSitesLocal
+  std::vector<double> local_birth;     // 1 * numSitesLocal
   std::vector<int> local_idx_beta_bcc; // 1 * numSitesLocal
   std::vector<int> local_rank;         // 1 * numSitesLocal
 
   local_pos.reserve(dim * numSitesLocal);
   local_xi.reserve(numSitesLocal);
   local_beta.reserve(numSitesLocal);
+  local_birth.reserve(numSitesLocal);
   local_idx_beta_bcc.reserve(numSitesLocal);
   local_rank.reserve(numSitesLocal);
 
@@ -158,6 +167,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
     // scalar fields
     local_xi.push_back(PetscRealPart(rho_ptr[i]));
     local_beta.push_back(PetscRealPart(beta_ptr[i]));
+    local_birth.push_back(PetscRealPart(birth_ptr[i]));
     local_idx_beta_bcc.push_back(static_cast<int>(idx_beta_bcc_ptr[i]));
     local_rank.push_back(static_cast<int>(rank_ptr[i]));
   }
@@ -191,6 +201,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
   std::vector<double> global_pos;
   std::vector<double> global_xi;
   std::vector<double> global_beta;
+  std::vector<double> global_birth;
   std::vector<int> global_idx_beta_bcc;
   std::vector<int> global_rank;
 
@@ -200,6 +211,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
     global_pos.resize(dim * numSitesGlobal);
     global_xi.resize(numSitesGlobal);
     global_beta.resize(numSitesGlobal);
+    global_birth.resize(numSitesGlobal);
     global_idx_beta_bcc.resize(numSitesGlobal);
     global_rank.resize(numSitesGlobal);
 
@@ -236,6 +248,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
 
   gatherv_scalar_double(local_xi, global_xi);
   gatherv_scalar_double(local_beta, global_beta);
+  gatherv_scalar_double(local_birth, global_birth);
   gatherv_scalar_int(local_idx_beta_bcc, global_idx_beta_bcc);
   gatherv_scalar_int(local_rank, global_rank);
 
@@ -253,6 +266,10 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
     beta_arr->SetNumberOfComponents(1);
     beta_arr->SetName("thermalmultp");
 
+    auto birth_arr = vtkSmartPointer<vtkDoubleArray>::New();
+    birth_arr->SetNumberOfComponents(1);
+    birth_arr->SetName("birth-time");
+
     auto idx_beta_bcc_arr = vtkSmartPointer<vtkIntArray>::New();
     idx_beta_bcc_arr->SetNumberOfComponents(1);
     idx_beta_bcc_arr->SetName("thermalmultpbcc");
@@ -267,6 +284,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
 
       rho_arr->InsertNextValue(global_xi[i]);
       beta_arr->InsertNextValue(global_beta[i]);
+      birth_arr->InsertNextValue(global_birth[i]);
       idx_beta_bcc_arr->InsertNextValue(global_idx_beta_bcc[i]);
       rank_arr->InsertNextValue(global_rank[i]);
     }
@@ -275,6 +293,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
     polydata->SetPoints(points);
     polydata->GetPointData()->AddArray(rho_arr);
     polydata->GetPointData()->AddArray(beta_arr);
+    polydata->GetPointData()->AddArray(birth_arr);
     polydata->GetPointData()->AddArray(idx_beta_bcc_arr);
     polydata->GetPointData()->AddArray(rank_arr);
 
@@ -312,6 +331,8 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
 
   PetscCall(DMSwarmRestoreField(blob_data, "beta", NULL, NULL,
                                 (void **)&beta_ptr));
+  PetscCall(DMSwarmRestoreField(blob_data, "birth-time", NULL, NULL,
+                                (void **)&birth_ptr));
 
   PetscCall(DMSwarmRestoreField(blob_data, "idx-bcc-beta", NULL, NULL,
                                 (void **)&idx_beta_bcc_ptr));

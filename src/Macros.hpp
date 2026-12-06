@@ -238,15 +238,80 @@ public:
   /**
    * @brief Add the barrier potential
    */
-  virtual PetscErrorCode add_barrier_potential(PetscScalar *JKO_system,
-                                               const Vec x_k1,
-                                               const Vec mass) = 0;
+  virtual PetscErrorCode
+  add_barrier_potential(PetscScalar *V, const Eigen::Vector3d x_u_k1) = 0;
 
   /**
    * @brief Add the barrier forces to the JKO system.
    */
-  virtual PetscErrorCode add_barrier_forces(Vec D_JKO_Dq, const Vec x_k1,
-                                            const Vec mass) = 0;
+  virtual PetscErrorCode add_barrier_forces(Eigen::Vector3d &D_V_Dq_u,
+                                            const Eigen::Vector3d x_u_k1) = 0;
+};
+
+/*******************************************************/
+
+/**
+ * @brief Geometric region (boundary layer B_l) where particles are counted,
+ * inserted or removed.
+ */
+class ParticleRegion {
+public:
+  virtual ~ParticleRegion() {}
+
+  /** @brief True if the point lies inside the region */
+  virtual bool contains(const Eigen::Vector3d &x) const = 0;
+
+  /** @brief Draw a point uniformly distributed inside the region */
+  virtual Eigen::Vector3d sample(std::mt19937_64 &rng) const = 0;
+
+  /** @brief Volume of the region |B_l| */
+  virtual double volume() const = 0;
+
+  /** @brief Area of the boundary patch |A_l| the layer is attached to */
+  virtual double base_area() const = 0;
+};
+
+/*******************************************************/
+
+/**
+ * @brief Base class of a boundary condition enforced by exchanging particles
+ * with the environment through a boundary layer.
+ */
+class PracticleFactory {
+public:
+  PracticleFactory(const ParticleRegion &layer, ParticleTemplate particle,
+                   std::string name)
+      : layer_(layer), particle_(particle), name_(std::move(name)) {}
+
+  virtual ~PracticleFactory() {}
+
+  /**
+   * @brief Signed number of particles to exchange this step
+   *
+   * Must be deterministic: it is evaluated redundantly on every MPI rank with
+   * identical arguments.
+   *
+   * @param n_layer Global number of particles currently in the layer
+   * @param time Current time t_{k+1}
+   * @param dt Time step
+   * @return > 0 particles to inject, < 0 particles to remove
+   */
+  virtual PetscInt particle_change(PetscInt n_layer, double time,
+                                   double dt) = 0;
+
+  const ParticleRegion &layer() const { return layer_; }
+  const ParticleTemplate &particle() const { return particle_; }
+  const std::string &name() const { return name_; }
+
+  //! Statistics of the last exchange (global counts)
+  PetscInt last_injected{0};
+  PetscInt last_removed{0};
+  PetscInt last_layer_count{0};
+
+protected:
+  const ParticleRegion &layer_;
+  ParticleTemplate particle_;
+  std::string name_;
 };
 
 /*******************************************************/

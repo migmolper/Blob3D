@@ -39,8 +39,8 @@ public:
    * @param mass Mass of the particles
    * @return PetscErrorCode
    */
-  PetscErrorCode
-  add_barrier_potential(PetscScalar *JKO_system, const Vec x_k1, const Vec mass) override;
+  PetscErrorCode add_barrier_potential(PetscScalar *V,
+                                       const Eigen::Vector3d x_u_k1) override;
 
   /**
    * @brief Add the barrier forces to the JKO system
@@ -49,8 +49,8 @@ public:
    * @param mass Mass of the particles
    * @return PetscErrorCode
    */
-  PetscErrorCode
-  add_barrier_forces(Vec D_JKO_Dq, const Vec x_k1, const Vec mass) override;
+  PetscErrorCode add_barrier_forces(Eigen::Vector3d &D_V_Dq_u,
+                                    const Eigen::Vector3d x_u_k1) override;
 
 public:
   /** @brief Radius of the sphere */

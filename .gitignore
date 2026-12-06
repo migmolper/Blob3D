@@ -59,6 +59,10 @@ logs
 /examples/sphere/outputs
 /examples/sphere/exe
 
+/examples/tube/build
+/examples/tube/outputs
+/examples/tube/exe
+
 /examples/alloy/build
 /examples/alloy/outputs
 /examples/alloy/exe

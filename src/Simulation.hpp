@@ -13,7 +13,11 @@
 #define BLOB3D_SIMULATION_HPP
 
 #include "Macros.hpp"
+#include <cstdint>
 #include <utility>
+#include <vector>
+
+class PracticleFactory;
 
 /*******************************************************/
 
@@ -233,12 +237,23 @@ public:
   PetscErrorCode regenerate_topology(double buffer_width);
 
   /**
-   * @brief Inject particles from a dump_file into the simulation
+   * @brief Destroy topology, apply the particle-exchange boundary conditions
+   * (Dirichlet / Neumann particle injection and removal), rebin particles and
+   * rebuild ghosts + neighbors.
    *
-   * @param dump Input dump_file with particle data
+   * This is the projection step of Pandolfi, Romero & Ortiz (2025), Sec. 4.2,
+   * and must be called after the unconstrained diffusion step.
+   *
+   * @param buffer_width Search / ghost buffer width
+   * @param bcs Particle-exchange boundary conditions
+   * @param time Current time t_{k+1}
+   * @param dt Time step
    * @return PetscErrorCode
    */
-  PetscErrorCode inject_particles();
+  PetscErrorCode
+  regenerate_topology(double buffer_width,
+                      const std::vector<PracticleFactory *> &bcs,
+                      double time, double dt);
 
   /**
    * @brief Assign owned `local-idx` = rstart + i for VecCreateGhostWithArray.
@@ -300,7 +315,49 @@ public:
   IS *mechanical_neighs_idx() const { return topology_.data(); }
   IS *&mechanical_neighs_idx() { return topology_.data(); }
 
+  //! @brief Next free permanent particle id (`idx` field) for injection
+  PetscInt next_particle_id() const { return next_particle_id_; }
+  PetscInt &next_particle_id() { return next_particle_id_; }
+
+  //! @brief Seed of the random generator shared by all ranks for injection
+  std::uint64_t exchange_seed() const { return exchange_seed_; }
+  void set_exchange_seed(std::uint64_t seed) { exchange_seed_ = seed; }
+
+  /**
+   * @brief Neighbor search radius in units of the blob width: particles j
+   * with |x_i - x_j| <= k / sqrt(beta_i) are neighbors of i.
+   *
+   * The ghost buffer width passed to generate_topology() /
+   * regenerate_topology() must be at least k / sqrt(beta), otherwise owned
+   * particles near partition faces miss neighbors on other ranks.
+   */
+  double neighbor_cutoff_factor() const { return neighbor_cutoff_factor_; }
+  void set_neighbor_cutoff_factor(double k) { neighbor_cutoff_factor_ = k; }
+
+  //! @brief Number of particle-exchange steps performed so far
+  PetscInt exchange_counter() const { return exchange_counter_; }
+  PetscInt &exchange_counter() { return exchange_counter_; }
+
 private:
+  /**
+   * @brief Shared implementation of regenerate_topology
+   */
+  PetscErrorCode regenerate_topology_impl(
+      double buffer_width, const std::vector<PracticleFactory *> *bcs,
+      double time, double dt);
+
+  //! @param next_particle_id_: Next free permanent particle id
+  PetscInt next_particle_id_{0};
+
+  //! @param exchange_seed_: Seed of the shared injection RNG
+  std::uint64_t exchange_seed_{5489u};
+
+  //! @param exchange_counter_: Number of exchange steps performed
+  PetscInt exchange_counter_{0};
+
+  //! @param neighbor_cutoff_factor_: Neighbor radius = k / sqrt(beta)
+  double neighbor_cutoff_factor_{1.0};
+
   //! @param particles_: Particle swarm and site counts
   ParticleSwarm particles_;
 

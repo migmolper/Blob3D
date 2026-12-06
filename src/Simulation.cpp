@@ -12,6 +12,7 @@
 #include "Simulation.hpp"
 
 #include "Blobs/Ghosts.hpp"
+#include "Boundaries/particle-exchange.hpp"
 #include "Blobs/Neighbors.hpp"
 #include "Mesh/Boundary-Conditions.hpp"
 #include "Mesh/Coordinates.hpp"
@@ -256,6 +257,29 @@ PetscErrorCode Simulation::generate_topology(double buffer_width)
 
 PetscErrorCode Simulation::regenerate_topology(double buffer_width)
 {
+  PetscFunctionBeginUser;
+  PetscCall(regenerate_topology_impl(buffer_width, nullptr, 0.0, 0.0));
+  PetscFunctionReturn(PETSC_SUCCESS);
+}
+
+/********************************************************************************/
+
+PetscErrorCode
+Simulation::regenerate_topology(double buffer_width,
+                                const std::vector<PracticleFactory *> &bcs,
+                                double time, double dt)
+{
+  PetscFunctionBeginUser;
+  PetscCall(regenerate_topology_impl(buffer_width, &bcs, time, dt));
+  PetscFunctionReturn(PETSC_SUCCESS);
+}
+
+/********************************************************************************/
+
+PetscErrorCode Simulation::regenerate_topology_impl(
+    double buffer_width, const std::vector<PracticleFactory *> *bcs,
+    double time, double dt)
+{
 
   PetscFunctionBeginUser;
 
@@ -270,25 +294,33 @@ PetscErrorCode Simulation::regenerate_topology(double buffer_width)
   //! 3: Enforce periodic conditions over physical particles
   PetscCall(DMSwarmEnforceBlobsPeriodic(*this, buffer_width));
 
-  //! 4: Rebin particles
+  //! 4: Projection step: inject / remove particles in the boundary layers
+  //! (Dirichlet and Neumann conditions). Only owned particles exist here.
+  if (bcs && !bcs->empty())
+  {
+    PetscCall(DMSwarmGetLocalSize(dm(), &n_sites_local()));
+    PetscCall(DMSwarmProjectionStep(*this, *bcs, time, dt));
+  }
+
+  //! 5: Rebin particles
   PetscCall(DMSwarmSyncCoorFromMeanQ(*this));
   PetscCall(DMSwarmSetMigrateType(dm(), DMSWARM_MIGRATE_DMCELLNSCATTER));
   PetscCall(DMSwarmMigrate(dm(), PETSC_TRUE));
 
-  //! 5: Update number of particles and check consistency
+  //! 6: Update number of particles and check consistency (particles may only
+  //! enter / leave the system through the exchange step)
   PetscCall(DMSwarmGetSize(dm(), &n_sites_global));
   PetscCall(DMSwarmGetLocalSize(dm(), &n_sites_local()));
   if (n_sites_global != this->n_sites_global())
   {
     SETERRQ(PETSC_COMM_WORLD, PETSC_ERR_RETURN,
             "Number of particles is not consistent: %" PetscInt_FMT
-            " (new), %" PetscInt_FMT " (old)",
+            " (new), %" PetscInt_FMT " (old). Particles probably left the "
+            "background mesh.",
             n_sites_global, this->n_sites_global());
   }
 
-  //! 5: Add source term
-
-  //! 6: Update "MPI-rank"
+  //! 7: Update "MPI-rank"
   PetscInt *rank_ptr;
   PetscCall(DMSwarmGetField(dm(), "MPI-rank", NULL, NULL, (void **)&rank_ptr));
   for (PetscInt site_u = 0; site_u < n_sites_local(); site_u++)
@@ -298,26 +330,15 @@ PetscErrorCode Simulation::regenerate_topology(double buffer_width)
   PetscCall(
       DMSwarmRestoreField(dm(), "MPI-rank", NULL, NULL, (void **)&rank_ptr));
 
-  //! 7: Refresh local-idx for the new partition (idx stays permanent)
+  //! 8: Refresh local-idx for the new partition (idx stays permanent)
   PetscCall(renumber_local_indices());
 
-  //! 8: create new ghost particles and impose periodicity over them
+  //! 9: create new ghost particles and impose periodicity over them
   PetscCall(DMSwarmSetMigrateType(dm(), DMSWARM_MIGRATE_BASIC));
   PetscCall(DMSwarmCreateGhostBlobs(*this, buffer_width));
 
-  //! 9: Update topology
+  //! 10: Update topology
   PetscCall(DMSwarmCreateNeighborsBlobs(*this));
-
-  PetscFunctionReturn(PETSC_SUCCESS);
-}
-
-/********************************************************************************/
-
-PetscErrorCode Simulation::inject_particles()
-{
-  PetscFunctionBeginUser;
-
-  PetscCall(DMSwarmAddNPoints(dm(), new_particles_local));
 
   PetscFunctionReturn(PETSC_SUCCESS);
 }
