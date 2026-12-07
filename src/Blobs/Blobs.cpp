@@ -408,9 +408,8 @@ PetscErrorCode Simulation::initialize(const dump_file &Simulation_file,
   PetscCall(DMSwarmRegisterPetscDatatypeField(blobs_data, "idx-bcc-beta", 1,
                                               PETSC_INT));
 
-  //! Time at which the particle entered the system (0 for initial particles,
-  //! injection time for particles created by Dirichlet / Neumann boundaries)
-  PetscCall(DMSwarmRegisterPetscDatatypeField(blobs_data, "birth-time", 1,
+  //! Age of the particle. Starts at 0 and grows by dt on every time step.
+  PetscCall(DMSwarmRegisterPetscDatatypeField(blobs_data, "age", 1,
                                               PETSC_REAL));
 
   //!
@@ -420,16 +419,16 @@ PetscErrorCode Simulation::initialize(const dump_file &Simulation_file,
   //! Initialize the particles using dump information
   PetscCall(InitializeBlobs_DMDA(&blobs_data, Simulation_file));
 
-  //! Initial particles are born at t = 0
+  //! Initial particles start with age 0
   {
     PetscInt n_loc = 0;
     PetscReal *birth_ptr;
     PetscCall(DMSwarmGetLocalSize(blobs_data, &n_loc));
-    PetscCall(DMSwarmGetField(blobs_data, "birth-time", NULL, NULL,
+    PetscCall(DMSwarmGetField(blobs_data, "age", NULL, NULL,
                               (void **)&birth_ptr));
     for (PetscInt i = 0; i < n_loc; i++)
       birth_ptr[i] = 0.0;
-    PetscCall(DMSwarmRestoreField(blobs_data, "birth-time", NULL, NULL,
+    PetscCall(DMSwarmRestoreField(blobs_data, "age", NULL, NULL,
                                   (void **)&birth_ptr));
   }
 

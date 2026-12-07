@@ -24,8 +24,7 @@ static bool InLocalReferencePartition(const PetscReal norm[3],
                                       const PetscReal lmax_ref[3]);
 static PetscErrorCode InjectParticles(Simulation &simulation,
                                       const PracticleFactory &bc,
-                                      PetscInt n_new, double time,
-                                      std::mt19937_64 &rng);
+                                      PetscInt n_new, std::mt19937_64 &rng);
 
 static PetscErrorCode RemoveParticles(Simulation &simulation,
                                       const std::vector<PetscInt> &layer_local,
@@ -86,7 +85,7 @@ DMSwarmProjectionStep(Simulation &simulation,
 
     if (delta > 0)
     {
-      PetscCall(InjectParticles(simulation, bc, delta, time, rng));
+      PetscCall(InjectParticles(simulation, bc, delta, rng));
     }
     else if (delta < 0)
     {
@@ -139,8 +138,7 @@ static bool InLocalReferencePartition(const PetscReal norm[3],
  */
 static PetscErrorCode InjectParticles(Simulation &simulation,
                                       const PracticleFactory &bc,
-                                      PetscInt n_new, double time,
-                                      std::mt19937_64 &rng)
+                                      PetscInt n_new, std::mt19937_64 &rng)
 {
   PetscFunctionBeginUser;
 
@@ -207,7 +205,7 @@ static PetscErrorCode InjectParticles(Simulation &simulation,
   PetscCall(DMSwarmGetField(dm, "rho", NULL, NULL, (void **)&rho));
   PetscCall(DMSwarmGetField(dm, "beta", NULL, NULL, (void **)&beta));
   PetscCall(DMSwarmGetField(dm, "mass", NULL, NULL, (void **)&mass));
-  PetscCall(DMSwarmGetField(dm, "birth-time", NULL, NULL, (void **)&birth));
+  PetscCall(DMSwarmGetField(dm, "age", NULL, NULL, (void **)&birth));
   PetscCall(DMSwarmGetField(dm, DMSwarmPICField_coor, NULL, NULL,
                             (void **)&coor));
   PetscCall(DMSwarmGetField(dm, "idx", NULL, NULL, (void **)&idx));
@@ -235,7 +233,7 @@ static PetscErrorCode InjectParticles(Simulation &simulation,
     rho[p] = tp.rho;
     beta[p] = tp.beta;
     mass[p] = tp.mass;
-    birth[p] = time;
+    birth[p] = 0.0;
     idx[p] = id_start + k;
     local_idx[p] = 0; //! renumbered after migration
     ghost[p] = 0;
@@ -252,7 +250,7 @@ static PetscErrorCode InjectParticles(Simulation &simulation,
   PetscCall(DMSwarmRestoreField(dm, "beta", NULL, NULL, (void **)&beta));
   PetscCall(DMSwarmRestoreField(dm, "mass", NULL, NULL, (void **)&mass));
   PetscCall(
-      DMSwarmRestoreField(dm, "birth-time", NULL, NULL, (void **)&birth));
+      DMSwarmRestoreField(dm, "age", NULL, NULL, (void **)&birth));
   PetscCall(DMSwarmRestoreField(dm, DMSwarmPICField_coor, NULL, NULL,
                                 (void **)&coor));
   PetscCall(DMSwarmRestoreField(dm, "idx", NULL, NULL, (void **)&idx));

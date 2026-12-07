@@ -115,10 +115,10 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
       DMSwarmGetField(blob_data, "beta", NULL, NULL, (void **)&beta_ptr));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Get the birth time (injection time) of each particle
+    Get the age of each particle (birth-time accumulates dt)
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   PetscReal *birth_ptr;
-  PetscCall(DMSwarmGetField(blob_data, "birth-time", NULL, NULL,
+  PetscCall(DMSwarmGetField(blob_data, "age", NULL, NULL,
                             (void **)&birth_ptr));
 
   /*! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -292,7 +292,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
 
     auto birth_arr = vtkSmartPointer<vtkDoubleArray>::New();
     birth_arr->SetNumberOfComponents(1);
-    birth_arr->SetName("birth-time");
+    birth_arr->SetName("age");
 
     auto idx_beta_bcc_arr = vtkSmartPointer<vtkIntArray>::New();
     idx_beta_bcc_arr->SetNumberOfComponents(1);
@@ -363,7 +363,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
 
   PetscCall(DMSwarmRestoreField(blob_data, "beta", NULL, NULL,
                                 (void **)&beta_ptr));
-  PetscCall(DMSwarmRestoreField(blob_data, "birth-time", NULL, NULL,
+  PetscCall(DMSwarmRestoreField(blob_data, "age", NULL, NULL,
                                 (void **)&birth_ptr));
 
   PetscCall(DMSwarmRestoreField(blob_data, "idx-bcc-beta", NULL, NULL,

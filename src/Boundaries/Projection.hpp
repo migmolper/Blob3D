@@ -42,7 +42,7 @@ class Simulation;
  *
  * @param simulation Particle system
  * @param bcs Particle-exchange boundary conditions
- * @param time Current time (stored as birth time of new particles)
+ * @param time Current time
  * @param dt Time step
  * @return PetscErrorCode
  */

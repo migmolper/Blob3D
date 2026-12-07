@@ -118,6 +118,27 @@ PetscErrorCode Mass_Trasport_Advection_Diffusion(
   PetscCall(
       JKO_Diffusion(dt, simulation, system_equations, boundary_conditions));
 
+  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    Age the particles that lived through this step. Injected particles are
+    created afterwards and start at age 0.
+    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+  PetscInt n_local = 0;
+  PetscCall(DMSwarmGetLocalSize(simulation.dm(), &n_local));
+  PetscReal *birth_ptr = NULL;
+  PetscInt *ghost_ptr = NULL;
+  PetscCall(DMSwarmGetField(simulation.dm(), "age", NULL, NULL,
+                            (void **)&birth_ptr));
+  PetscCall(DMSwarmGetField(simulation.dm(), "ghost", NULL, NULL,
+                            (void **)&ghost_ptr));
+  for (PetscInt i = 0; i < n_local; i++) {
+    if (ghost_ptr[i] == 0)
+      birth_ptr[i] += dt;
+  }
+  PetscCall(DMSwarmRestoreField(simulation.dm(), "ghost", NULL, NULL,
+                                (void **)&ghost_ptr));
+  PetscCall(DMSwarmRestoreField(simulation.dm(), "age", NULL, NULL,
+                                (void **)&birth_ptr));
+
   PetscFunctionReturn(PETSC_SUCCESS);
 }
 
