@@ -9,6 +9,9 @@ set(BLob3D_src
   ${CMAKE_CURRENT_SOURCE_DIR}/Blobs/IO/vtk-outputs.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/Potentials/Cahn-Hilliard.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/Potentials/Fokker-Planck.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/Boundaries/Dirichlet.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/Boundaries/Neumann.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/Boundaries/Projection.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/Solvers/Mass-Transport-JKO-TAO.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/Mesh/Boundary-Conditions.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/Mesh/Coordinates.cpp

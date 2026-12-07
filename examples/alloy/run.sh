@@ -37,20 +37,14 @@ h=0.5
 FRACTION_A=0.5
 NDIV=32
 
-## Model (notes Sec. 6). Lemma 3 requires kappa > alpha^2 and
-## sigma^2 < min(kappa/gamma, 1), a - b sigma^2 + c sigma^4 > 0 with
-## a = kappa - alpha^2, b = kappa + gamma - 2 alpha beta_c, c = gamma - beta_c^2.
-## gamma, 1 > beta_c: self-adhesion stronger than cross-adhesion -> sorting.
-KAPPA=2.0
-ALPHA=0.5
-GAMMA=1.5
-BETA_C=0.5
-NU=0.0
-SIGMA=0.8
+## Interface scale of the working notes. The well is 1/epsilon.
+EPSILON=1.0
 
-## Scales: h << delta <~ sqrt(2) sigma; cutoff ~ 3 max(delta, sqrt(2) sigma)
+## Blob std. dev. delta, beta = 1/(2 delta^2).
+## K_beta decays as exp(-r^2 / (4 delta^2)). With two ranks on [0, L]
+## the mesh requires 2*cutoff <= L/2 - L/ndiv, so cutoff stays at 3.5.
 DELTA=1.0
-CUTOFF=3.4
+CUTOFF=3.5
 
 NUMBER_STEPS=50
 Delta_t=1
@@ -63,8 +57,7 @@ python3 generate-input.py ${L} ${h} ${FRACTION_A} 1 > inputs/alloy.dump
 
 ${MPI_RUN} -np ${MPI_P} ./exe \
 ${SIZE_MPI_X} ${SIZE_MPI_Y} ${SIZE_MPI_Z} ${NUMBER_STEPS} \
-${KAPPA} ${ALPHA} ${GAMMA} ${BETA_C} ${NU} ${SIGMA} \
-${DELTA} ${CUTOFF} ${Delta_t} ${m_p} ${NDIV} \
+${EPSILON} ${DELTA} ${CUTOFF} ${Delta_t} ${m_p} ${NDIV} \
 -minJKO_dx_tao_gatol 1.e-6 \
 -minJKO_dx_tao_grtol 1.e-10 \
 -minJKO_dx_tao_gttol 1.e-6 \

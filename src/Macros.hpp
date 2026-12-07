@@ -191,6 +191,7 @@ typedef struct dump_file {
 
 /*******************************************************/
 
+class Simulation;
 class boundaryCondition;
 
 /**
@@ -246,10 +247,13 @@ public:
    * @brief Evaluate the discrete Jordan–Kinderlehrer–Otto functional
    *
    \f[
-    F(\rho_{k+1}) \sim \sum_p^n \frac{1}{2} \frac{\|q_{p,k+1} - q_{p,k} \|^2 +
-   \|\beta_{p,k+1} - \beta_{p,k} \|^2}{t_{k+1} - t_{k}} m_p +
-   V(\rho_{k+1}(x_{p,k+1}))\, m_p
+    F(\rho_{k+1}) \sim \sum_p^n \frac{m_p}{2\Delta t}\Big(
+    \|q_{p,k+1}-q_{p,k}\|^2
+    + \frac{d}{2}\big|\beta_{p,k+1}^{-1/2}-\beta_{p,k}^{-1/2}\big|^2\Big)
+    + V(\rho_{k+1}(x_{p,k+1}))\, m_p
    \f]
+   The width term is the Wasserstein cost between isotropic Gaussians of
+   precision beta (variance 1/(2 beta) per coordinate).
    */
   virtual PetscErrorCode
   evaluate_JKO(PetscScalar *JKO_system, PetscScalar Delta_t, const Vec rho,

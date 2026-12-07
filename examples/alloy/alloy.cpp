@@ -1,14 +1,13 @@
 /**
  * @file alloy.cpp
  * @author Miguel Molinos (migmolper)
- * @brief Two-species nonlocal Cahn-Hilliard blob example.
+ * @brief Cahn-Hilliard blob example in a periodic box.
  * @version 0.1
- * @date 2026-12-03
+ * @date 2026-12-07
  *
- * Random mixed initial configuration of species A (type 1) and B (type 2) in
- * a periodic box, evolved with the JKO scheme of the revised working notes,
- * Sec. 6. With gamma, 1 > beta_c (self-adhesion stronger than
- * cross-adhesion) the populations sort.
+ * Particle cloud evolved with the JKO scheme of the working notes: Gaussian
+ * blobs of width beta = 1/(2 delta^2), interface kernel K_beta and double
+ * well W(s) = s^2 (s-1)^2 / 4 scaled by epsilon.
  *
  * @copyright Copyright (c) 2026
  *
@@ -42,7 +41,7 @@ extern PetscInt size_MPI_Y;
 extern PetscInt size_MPI_Z;
 
 //! Set help message
-const char help[] = "BLOB3D two-species alloy example";
+const char help[] = "BLOB3D Cahn-Hilliard blob example";
 
 /********************************************************************************/
 
@@ -68,11 +67,11 @@ int main(int argc, char **argv) {
   PetscInitialize(&argc, &argv, 0, help);
 #endif
 
-  if (argc < 16) {
+  if (argc < 11) {
     PetscCall(PetscPrintf(
         PETSC_COMM_WORLD,
-        "Usage: exe NX NY NZ steps kappa alpha gamma beta_c nu sigma delta "
-        "cutoff Delta_t m_p ndiv [TAO options]\n"));
+        "Usage: exe NX NY NZ steps epsilon delta cutoff Delta_t m_p ndiv "
+        "[TAO options]\n"));
     PetscFinalize();
     return 1;
   }
@@ -82,38 +81,30 @@ int main(int argc, char **argv) {
   size_MPI_Z = atoi(argv[3]);
   PetscInt NumberSteps = atoi(argv[4]);
 
-  CellSortingParameters params;
-  params.kappa = atof(argv[5]);
-  params.alpha = atof(argv[6]);
-  params.gamma = atof(argv[7]);
-  params.beta_c = atof(argv[8]);
-  params.nu = atof(argv[9]);
-  params.sigma = atof(argv[10]);
-  params.type_A = 1;
-  params.type_B = 2;
+  //! Interface scale of the notes. Dirichlet energy ~ epsilon, well ~ 1/epsilon.
+  PetscScalar epsilon = atof(argv[5]);
 
-  //! Blob width delta (std. dev. of phi_delta), beta = 1/(2 delta^2)
-  PetscScalar delta = atof(argv[11]);
+  //! Blob std. dev. delta, beta = 1/(2 delta^2).
+  PetscScalar delta = atof(argv[6]);
   PetscScalar beta_value = 1.0 / (2.0 * delta * delta);
 
-  //! Neighbour cutoff = ghost buffer width (~3 max(delta, sqrt(2) sigma))
-  PetscScalar cutoff = atof(argv[12]);
+  //! Neighbour cutoff = ghost buffer. K_beta decays as exp(-beta r^2 / 2).
+  PetscScalar cutoff = atof(argv[7]);
 
-  PetscScalar Delta_t = atof(argv[13]);
-  PetscScalar m_p = atof(argv[14]);
+  PetscScalar Delta_t = atof(argv[8]);
+  PetscScalar m_p = atof(argv[9]);
 
-  ndiv_mesh_X = atoi(argv[15]);
+  ndiv_mesh_X = atoi(argv[10]);
   ndiv_mesh_Y = ndiv_mesh_X;
   ndiv_mesh_Z = ndiv_mesh_X;
 
   PetscCall(PetscPrintf(
       PETSC_COMM_WORLD,
       "MPI divisions: %i %i %i | steps: %i\n"
-      "kappa = %g, alpha = %g, gamma = %g, beta_c = %g, nu = %g, sigma = %g\n"
-      "delta = %g (beta = %g), cutoff = %g, Delta_t = %g, m_p = %g\n",
-      size_MPI_X, size_MPI_Y, size_MPI_Z, NumberSteps, params.kappa,
-      params.alpha, params.gamma, params.beta_c, params.nu, params.sigma,
-      delta, beta_value, cutoff, Delta_t, m_p));
+      "epsilon = %g, delta = %g (beta = %g), cutoff = %g, Delta_t = %g, "
+      "m_p = %g\n",
+      size_MPI_X, size_MPI_Y, size_MPI_Z, NumberSteps, epsilon, delta,
+      beta_value, cutoff, Delta_t, m_p));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
       Read information from dump file
@@ -149,13 +140,13 @@ int main(int argc, char **argv) {
   PetscCall(DMSwarmDestroyGlobalVectorFromField(simulation.dm(), "mean-p", &P));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   Ghost blobs and neighbours: the nonlocal kernel omega_sigma needs a
-   neighbour radius longer than the default 1/sqrt(beta)
+   Ghost blobs and neighbours. K_beta decays as exp(-beta r^2 / 2), so the
+   neighbour radius has to cover that Gaussian.
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   simulation.set_neighbor_cutoff(cutoff);
   PetscCall(simulation.generate_topology(cutoff));
 
-  CahnHilliardEquations system_equations(params);
+  CahnHilliardEquations system_equations(epsilon);
   BC_None boundary_conditions;
 
   snprintf(OutputFile, MAXC, "%s/alloy-%i.vtp", OutputFolder, 0);

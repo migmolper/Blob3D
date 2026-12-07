@@ -1,30 +1,36 @@
 /**
  * @file alloy.hpp
- * @author Miguel Molinos (@migmolper)
- * @brief Null boundary condition for periodic alloy domains.
- * @version 0.1
- * @date 2026-12-03
- *
- * @copyright Copyright (c) 2026
- *
+ * @brief Null barrier for a periodic box.
  */
+
+#ifndef ALLOY_HPP
+#define ALLOY_HPP
 
 #include "Macros.hpp"
 
 /**
- * @brief No-op barrier for fully periodic boxes (pp pp pp).
+ * @brief No-op barrier. The periodic box is enforced by the mesh, not by a
+ * potential.
  */
 class BC_None : public boundaryCondition {
 public:
   ~BC_None() override {}
 
-  PetscScalar potential(const Eigen::Vector3d &x) const override {
-    (void)x;
-    return 0.0;
+  PetscErrorCode
+  add_barrier_potential(PetscScalar *V,
+                        const Eigen::Vector3d x_u_k1) const override {
+    (void)x_u_k1;
+    *V = 0.0;
+    return PETSC_SUCCESS;
   }
 
-  Eigen::Vector3d gradient_potential(const Eigen::Vector3d &x) const override {
-    (void)x;
-    return Eigen::Vector3d::Zero();
+  PetscErrorCode
+  add_barrier_forces(Eigen::Vector3d &D_V_Dq_u,
+                     const Eigen::Vector3d x_u_k1) const override {
+    (void)x_u_k1;
+    D_V_Dq_u.setZero();
+    return PETSC_SUCCESS;
   }
 };
+
+#endif /* ALLOY_HPP */

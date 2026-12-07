@@ -69,7 +69,8 @@ set(BLOB3D_SOURCES
   src/Mesh/Coordinates.cpp
   src/Mesh/Create-Mesh.cpp
   src/Mesh/InOut-Mesh.cpp
-  src/Potentials/Advection-Diff-OpenMP.cpp
+  src/Potentials/Cahn-Hilliard.cpp
+  src/Potentials/Fokker-Planck.cpp
   src/Simulation.cpp
   src/Solvers/Mass-Transport-JKO-TAO.cpp
   src/Variables.cpp

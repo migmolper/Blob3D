@@ -1,5 +1,5 @@
 /**
- * @file Potentials/Advection-Diff-OpenMP.cpp
+ * @file Potentials/Fokker-Planck.cpp
  * @author Miguel Molinos ([migmolper](https://github.com/migmolper))
  * @brief Advection–diffusion GoverningEquations implementation.
  * @version 0.1
@@ -9,7 +9,7 @@
  *
  */
 
-#include "Potentials/Advection-Diff-OpenMP.hpp"
+#include "Potentials/Fokker-Planck.hpp"
 
 #include "petscsys.h"
 #include "petscvec.h"
@@ -32,7 +32,7 @@ extern PetscMPIInt rank_MPI;
 
 /************************************************************************/
 
-PetscErrorCode AdvectionDiffusionEquations::evaluate_meassure_JKO(
+PetscErrorCode FokkerPlanckEquations::evaluate_meassure_JKO(
     Vec rho_k1, const Vec x_k1, const Vec beta_k1, const Vec mass,
     const ParticleTopology *particle_topology) {
 
@@ -123,7 +123,7 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_meassure_JKO(
 
 /************************************************************************/
 
-PetscErrorCode AdvectionDiffusionEquations::evaluate_JKO(
+PetscErrorCode FokkerPlanckEquations::evaluate_JKO(
     PetscScalar *JKO_system, PetscScalar Delta_t, const Vec rho_k1,
     const Vec x_k1, const Vec x_k, const Vec beta_k1, const Vec beta_k,
     const Vec mass, const ParticleTopology *particle_topology,
@@ -198,32 +198,14 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_JKO(
     PetscScalar barrier_potential_i = 0.0;
     boundary_conditions.add_barrier_potential(&barrier_potential_i, x_i_k1);
     //! Compute the contribution of the JKO functional
+    //! (d/2)|beta^{-1/2} difference|^2 is the Gaussian Wasserstein width cost.
     PetscScalar JKO_i =
-        (0.5 / Delta_t) * (L2_Dphi * L2_Dphi + Dr_i * Dr_i) * m_i +
+        (0.5 / Delta_t) *
+            (L2_Dphi * L2_Dphi + 0.5 * dim * Dr_i * Dr_i) * m_i +
         kappa * log(rho_k1_i / rho_ref) * m_i + barrier_potential_i * m_i;
 
     //! @brief Update local contribution of the residual equation
     JKO_local += JKO_i;
-  }
-
-  //! Perform partial sum reduction of each MPI process
-  PetscCall(MPIU_Allreduce(&JKO_local, JKO_system, 1, MPI_DOUBLE, MPI_SUM,
-                           MPI_COMM_WORLD));
-
-  //! Check if the internal energy is a NAN
-  if (PetscIsNanReal(*JKO_system) == PETSC_TRUE) {
-    PetscCall(PetscError(PETSC_COMM_SELF, __LINE__, "evaluate_JKO", __FILE__,
-                         PETSC_ERR_RETURN, PETSC_ERROR_INITIAL,
-                         "The internal energy takes a NaN value"));
-    PetscFunctionReturn(PETSC_ERR_RETURN);
-  }
-
-  //! Check if the internal energy is infinity
-  if (PetscIsInfReal(*JKO_system) == PETSC_TRUE) {
-    PetscCall(PetscError(PETSC_COMM_SELF, __LINE__, "evaluate_JKO", __FILE__,
-                         PETSC_ERR_RETURN, PETSC_ERROR_INITIAL,
-                         "The internal energy takes a infinity value"));
-    PetscFunctionReturn(PETSC_ERR_RETURN);
   }
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -246,12 +228,24 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_JKO(
   PetscCall(VecGhostRestoreLocalForm(beta_k, &beta_k_loc));
   PetscCall(VecGhostRestoreLocalForm(mass, &mass_loc));
 
+  //! Perform partial sum reduction of each MPI process
+  PetscCall(MPIU_Allreduce(&JKO_local, JKO_system, 1, MPI_DOUBLE, MPI_SUM,
+                           MPI_COMM_WORLD));
+
+  if (PetscIsNanReal(*JKO_system) == PETSC_TRUE ||
+      PetscIsInfReal(*JKO_system) == PETSC_TRUE) {
+    PetscCall(PetscError(PETSC_COMM_SELF, __LINE__, "evaluate_JKO", __FILE__,
+                         PETSC_ERR_RETURN, PETSC_ERROR_INITIAL,
+                         "The internal energy is not finite"));
+    PetscFunctionReturn(PETSC_ERR_RETURN);
+  }
+
   PetscFunctionReturn(PETSC_SUCCESS);
 }
 
 /************************************************************************/
 
-PetscErrorCode AdvectionDiffusionEquations::evaluate_D_JKO_Dq(
+PetscErrorCode FokkerPlanckEquations::evaluate_D_JKO_Dq(
     Vec D_JKO_Dq, PetscScalar Delta_t, const Vec rho_k1, const Vec x_k1,
     const Vec x_k, const Vec beta_k1, const Vec mass,
     const ParticleTopology *particle_topology,
