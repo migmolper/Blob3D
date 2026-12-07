@@ -94,6 +94,13 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
                             (void **)&mean_q_ptr));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    Get the momentum
+    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+  const PetscReal *mean_p_ptr = nullptr;
+  PetscCall(DMSwarmGetField(blob_data, "mean-p", NULL, NULL,
+                            (void **)&mean_p_ptr));
+
+  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Get the molar fraction
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   PetscScalar *rho_ptr;
@@ -106,6 +113,13 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
   PetscScalar *beta_ptr;
   PetscCall(
       DMSwarmGetField(blob_data, "beta", NULL, NULL, (void **)&beta_ptr));
+
+  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    Get the age of each particle (birth-time accumulates dt)
+    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+  PetscReal *birth_ptr;
+  PetscCall(DMSwarmGetField(blob_data, "age", NULL, NULL,
+                            (void **)&birth_ptr));
 
   /*! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
      Index for the thermal bcc
@@ -144,15 +158,19 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
   PetscInt numSitesLocal = numParticlesLocal - numParticlesGhostLocal;
 
   std::vector<double> local_pos;       // dim * numSitesLocal
+  std::vector<double> local_momentum;  // dim * numSitesLocal
   std::vector<double> local_xi;        // 1 * numSitesLocal
   std::vector<double> local_beta;      // 1 * numSitesLocal
+  std::vector<double> local_birth;     // 1 * numSitesLocal
   std::vector<int> local_idx_beta_bcc; // 1 * numSitesLocal
   std::vector<int> local_rank;         // 1 * numSitesLocal
   std::vector<int> local_type;         // 1 * numSitesLocal
 
   local_pos.reserve(dim * numSitesLocal);
+  local_momentum.reserve(dim * numSitesLocal);
   local_xi.reserve(numSitesLocal);
   local_beta.reserve(numSitesLocal);
+  local_birth.reserve(numSitesLocal);
   local_idx_beta_bcc.reserve(numSitesLocal);
   local_rank.reserve(numSitesLocal);
   local_type.reserve(numSitesLocal);
@@ -164,9 +182,14 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
     local_pos.push_back(mean_q_ptr[i * dim + 1]);
     local_pos.push_back(mean_q_ptr[i * dim + 2]);
 
+    local_momentum.push_back(mean_p_ptr[i * dim + 0]);
+    local_momentum.push_back(mean_p_ptr[i * dim + 1]);
+    local_momentum.push_back(mean_p_ptr[i * dim + 2]);
+
     // scalar fields
     local_xi.push_back(PetscRealPart(rho_ptr[i]));
     local_beta.push_back(PetscRealPart(beta_ptr[i]));
+    local_birth.push_back(PetscRealPart(birth_ptr[i]));
     local_idx_beta_bcc.push_back(static_cast<int>(idx_beta_bcc_ptr[i]));
     local_rank.push_back(static_cast<int>(rank_ptr[i]));
     local_type.push_back(static_cast<int>(type_ptr[i]));
@@ -199,8 +222,10 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
 
   // Global buffers (only on rank 0)
   std::vector<double> global_pos;
+  std::vector<double> global_momentum;
   std::vector<double> global_xi;
   std::vector<double> global_beta;
+  std::vector<double> global_birth;
   std::vector<int> global_idx_beta_bcc;
   std::vector<int> global_rank;
   std::vector<int> global_type;
@@ -209,8 +234,10 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
 
   if (rank == 0) {
     global_pos.resize(dim * numSitesGlobal);
+    global_momentum.resize(dim * numSitesGlobal);
     global_xi.resize(numSitesGlobal);
     global_beta.resize(numSitesGlobal);
+    global_birth.resize(numSitesGlobal);
     global_idx_beta_bcc.resize(numSitesGlobal);
     global_rank.resize(numSitesGlobal);
     global_type.resize(numSitesGlobal);
@@ -223,9 +250,14 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
     }
   }
 
-  // Gatherv for positions
+  // Gatherv for positions and momentum (both dim components per particle)
   MPI_Gatherv(local_pos.data(), dim * ns_local_int, MPI_DOUBLE,
               rank == 0 ? global_pos.data() : nullptr,
+              rank == 0 ? recvcounts_pos.data() : nullptr,
+              rank == 0 ? displs_pos.data() : nullptr, MPI_DOUBLE, 0, comm);
+
+  MPI_Gatherv(local_momentum.data(), dim * ns_local_int, MPI_DOUBLE,
+              rank == 0 ? global_momentum.data() : nullptr,
               rank == 0 ? recvcounts_pos.data() : nullptr,
               rank == 0 ? displs_pos.data() : nullptr, MPI_DOUBLE, 0, comm);
 
@@ -248,6 +280,7 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
 
   gatherv_scalar_double(local_xi, global_xi);
   gatherv_scalar_double(local_beta, global_beta);
+  gatherv_scalar_double(local_birth, global_birth);
   gatherv_scalar_int(local_idx_beta_bcc, global_idx_beta_bcc);
   gatherv_scalar_int(local_rank, global_rank);
   gatherv_scalar_int(local_type, global_type);
@@ -258,6 +291,10 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
   if (rank == 0) {
     auto points = vtkSmartPointer<vtkPoints>::New();
 
+    auto momentum_arr = vtkSmartPointer<vtkDoubleArray>::New();
+    momentum_arr->SetNumberOfComponents(3);
+    momentum_arr->SetName("momentum");
+
     auto rho_arr = vtkSmartPointer<vtkDoubleArray>::New();
     rho_arr->SetNumberOfComponents(1);
     rho_arr->SetName("rho");
@@ -265,6 +302,10 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
     auto beta_arr = vtkSmartPointer<vtkDoubleArray>::New();
     beta_arr->SetNumberOfComponents(1);
     beta_arr->SetName("thermalmultp");
+
+    auto birth_arr = vtkSmartPointer<vtkDoubleArray>::New();
+    birth_arr->SetNumberOfComponents(1);
+    birth_arr->SetName("age");
 
     auto idx_beta_bcc_arr = vtkSmartPointer<vtkIntArray>::New();
     idx_beta_bcc_arr->SetNumberOfComponents(1);
@@ -282,8 +323,13 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
       points->InsertNextPoint(global_pos[i * dim + 0], global_pos[i * dim + 1],
                               global_pos[i * dim + 2]);
 
+      momentum_arr->InsertNextTuple3(global_momentum[i * dim + 0],
+                                     global_momentum[i * dim + 1],
+                                     global_momentum[i * dim + 2]);
+
       rho_arr->InsertNextValue(global_xi[i]);
       beta_arr->InsertNextValue(global_beta[i]);
+      birth_arr->InsertNextValue(global_birth[i]);
       idx_beta_bcc_arr->InsertNextValue(global_idx_beta_bcc[i]);
       rank_arr->InsertNextValue(global_rank[i]);
       type_arr->InsertNextValue(global_type[i]);
@@ -291,8 +337,10 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
 
     vtkSmartPointer<vtkPolyData> polydata = vtkSmartPointer<vtkPolyData>::New();
     polydata->SetPoints(points);
+    polydata->GetPointData()->AddArray(momentum_arr);
     polydata->GetPointData()->AddArray(rho_arr);
     polydata->GetPointData()->AddArray(beta_arr);
+    polydata->GetPointData()->AddArray(birth_arr);
     polydata->GetPointData()->AddArray(idx_beta_bcc_arr);
     polydata->GetPointData()->AddArray(rank_arr);
     polydata->GetPointData()->AddArray(type_arr);
@@ -326,11 +374,16 @@ PetscErrorCode DMSwarmBlobsViewVtk(Simulation &simulation,
   PetscCall(DMSwarmRestoreField(blob_data, "mean-q", NULL, NULL,
                                 (void **)&mean_q_ptr));
 
+  PetscCall(DMSwarmRestoreField(blob_data, "mean-p", NULL, NULL,
+                                (void **)&mean_p_ptr));
+
   PetscCall(DMSwarmRestoreField(blob_data, "rho", NULL, NULL,
                                 (void **)&rho_ptr));
 
   PetscCall(DMSwarmRestoreField(blob_data, "beta", NULL, NULL,
                                 (void **)&beta_ptr));
+  PetscCall(DMSwarmRestoreField(blob_data, "age", NULL, NULL,
+                                (void **)&birth_ptr));
 
   PetscCall(DMSwarmRestoreField(blob_data, "idx-bcc-beta", NULL, NULL,
                                 (void **)&idx_beta_bcc_ptr));

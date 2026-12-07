@@ -1,229 +1,99 @@
 
-/**
- * @file Sphere.cpp
- * @author Miguel Molinos (migmolper)
- * @brief
- * @version 0.1
- * @date 2025-02-04
- *
- * @copyright Copyright (c) 2025
- *
- */
 
-#include "Blobs/Blobs.hpp"
-#include "Blobs/IO/dump-inputs.hpp"
-#include "Blobs/IO/vtk-outputs.hpp"
-#include "Blobs/Neighbors.hpp"
-#include "Macros.hpp"
-#include "Potentials/Fokker-Planck.hpp"
-#include "Solvers/Mass-Transport-JKO-TAO.hpp"
-#include "Variables.hpp"
-#include <Eigen/Dense>
 #include "sphere.hpp"
+
+#include "petscsys.h"
+#include "petscvec.h"
 #include <cmath>
-#include <iostream> //std::cout//std::cin
-#include <limits>
-#include <math.h>
-#include <memory>
-#include <stdio.h>
-#include <stdlib.h>
-
-extern int size_MPI;
-extern int rank_MPI;
-
-extern PetscInt ndiv_mesh_X;
-extern PetscInt ndiv_mesh_Y;
-extern PetscInt ndiv_mesh_Z;
-
-extern PetscInt size_MPI_X;
-extern PetscInt size_MPI_Y;
-extern PetscInt size_MPI_Z;
-
-//! Set help message
-const char help[] = "BLOB3D blob particle method library (static)";
-
-/********************************************************************************/
-
-int main(int argc, char **argv)
-{
-
-  unsigned int dim = NumberDimensions;
-
-  PetscErrorCode ierr;
-  const char OutputFolder[MAXC] = "outputs";
-  char SimulationFile[MAXC] = "inputs/Sphere-R-20.dump";
-  char OutputFile[MAXC];
-
-  ndiv_mesh_X = 60;
-  ndiv_mesh_Y = 60;
-  ndiv_mesh_Z = 60;
-
-/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-  HPC libs
-  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-//! Initialize MPI
-#if USE_MPI
-  MPI_Init(&argc, &argv);
-  MPI_Comm_size(MPI_COMM_WORLD, &size_MPI);
-  MPI_Comm_rank(MPI_COMM_WORLD, &rank_MPI);
+#include <random>
+#include <cstdlib>
+#if __APPLE__
+#include <malloc/_malloc.h>
 #endif
-
-  //! Initialize PETSc/SLEPc
-  PetscFunctionBeginUser;
-#ifdef USE_SLEPC
-  SlepcInitialize(&argc, &argv, (char *)0, help);
-#else
-  PetscInitialize(&argc, &argv, 0, help);
-#endif
-
-  size_MPI_X = atoi(argv[1]);
-  size_MPI_Y = atoi(argv[2]);
-  size_MPI_Z = atoi(argv[3]);
-  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "Number of MPI divisions: %i %i %i\n",
-                        size_MPI_X, size_MPI_Y, size_MPI_Z));
-
-  PetscInt NumberSteps = atoi(argv[4]);
-  PetscCall(
-      PetscPrintf(PETSC_COMM_WORLD, "Number of steps: %i\n", NumberSteps));
-
-  PetscScalar TotalMass = atof(argv[5]); //!
-  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "TotalMass: %f\n", TotalMass));
-
-  PetscScalar radius_domain = atof(argv[6]); //!
-  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "radius_domain: %f\n", radius_domain));
-
-  PetscScalar kappa = atof(argv[7]); //!
-  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "kappa: %f\n", kappa));
-
-  PetscScalar penalty = atof(argv[8]); //!
-  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "penalty: %f\n", penalty));
-
-  PetscScalar Delta_r = atof(argv[9]); //!
-  PetscCall(PetscPrintf(PETSC_COMM_WORLD, "Delta_r: %f\n", Delta_r));
-
-
-  //! Initialize simulation parameters
-  PetscInt NumberOfBlobs = 1477;
-  PetscScalar radius_t0 = 20.0;
-  PetscScalar volume_domain =
-      (4.0 / 3.0) * M_PI * radius_domain * radius_domain * radius_domain;
-  PetscScalar volume_init =
-      (4.0 / 3.0) * M_PI * radius_t0 * radius_t0 * radius_t0;  
-  PetscScalar beta_value = 1.0 / DSQR(Delta_r);
-  PetscScalar Delta_t = 0.1 * Delta_r * Delta_r / kappa; //!
-  PetscScalar m_p = TotalMass / NumberOfBlobs;           //!
-  PetscScalar rho_ref = TotalMass / volume_domain;       //!
-  PetscScalar rho_init = TotalMass / volume_init;        //!
-
-  if (rank_MPI == 0)
-  {
-    std::cout << "Delta_t: " << Delta_t << std::endl;
-    std::cout << "m_p: " << m_p << std::endl;
-    std::cout << "rho_ref: " << rho_ref << std::endl;
-    std::cout << "rho_init: " << rho_init << std::endl;
-    std::cout << "beta_value: " << beta_value << std::endl;
-  }
-
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-      Read information from dump file
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  dump_file Simulation_dump_data = DMSwarmBlobsReadDump(SimulationFile);
-
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Initialize blob simulation
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  Simulation simulation;
-  PetscCall(simulation.initialize(Simulation_dump_data,
-                                  BackgroundMeshType::DMDA_mesh, Delta_r));
-
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Free dump data
-  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  DMSwarmBlobsFreeDump(&Simulation_dump_data);
-
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Output data
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  PetscCall(DMView(simulation.dm(), PETSC_VIEWER_STDOUT_WORLD));
-
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Set beta, mass and mean momentum value
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  Vec beta;
-  PetscCall(DMSwarmCreateGlobalVectorFromField(simulation.dm(), "beta", &beta));
-  PetscCall(VecSet(beta, beta_value));
-  PetscCall(
-      DMSwarmDestroyGlobalVectorFromField(simulation.dm(), "beta", &beta));
-
-  Vec rho;
-  PetscCall(DMSwarmCreateGlobalVectorFromField(simulation.dm(), "rho", &rho));
-  PetscCall(VecSet(rho, rho_init));
-  PetscCall(DMSwarmDestroyGlobalVectorFromField(simulation.dm(), "rho", &rho));
-
-  Vec mass;
-  PetscCall(DMSwarmCreateGlobalVectorFromField(simulation.dm(), "mass", &mass));
-  PetscCall(VecSet(mass, m_p));
-  PetscCall(
-      DMSwarmDestroyGlobalVectorFromField(simulation.dm(), "mass", &mass));
-
-  Vec P;
-  PetscCall(DMSwarmCreateGlobalVectorFromField(simulation.dm(), "mean-p", &P));
-  PetscCall(VecSet(P, 0.0));
-  PetscCall(DMSwarmDestroyGlobalVectorFromField(simulation.dm(), "mean-p", &P));
-
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   Create ghost blobs and topology
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  PetscCall(simulation.generate_topology(Delta_r));
-
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Initialize  equations
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  FokkerPlanckEquations system_equations(kappa, rho_ref);
-  BC_Sphere boundary_conditions(radius_domain, Eigen::Vector3d(0.0, 0.0, 0.0),
-                                penalty);
-
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Outputs initial configuration
-  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  snprintf(OutputFile, MAXC, "%s/Mg-hcp-sphere-R-20-%i.vtp", OutputFolder, 0);
-  PetscCall(DMSwarmBlobsViewVtk(simulation, OutputFile));
-
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   Update mean position
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  for (unsigned int i = 1; i < NumberSteps; i++)
-  {
-
-    //! Run advection-diffusion blob solver
-    PetscCall(Mass_Trasport_Advection_Diffusion(
-        Delta_t, simulation, system_equations, boundary_conditions, Delta_r));
-
-    //! Update simulation topology
-    PetscCall(simulation.regenerate_topology(Delta_r));
-
-    //! Output
-    snprintf(OutputFile, MAXC, "%s/Mg-hcp-sphere-R-20-%i.vtp", OutputFolder, i);
-    PetscCall(DMSwarmBlobsViewVtk(simulation, OutputFile));
-  }
-
-  //! Destroy list of neighbors and other important information
-  PetscCall(simulation.destroy_topology());
-
-/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-  Finalice HPC libs
-  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-//! Finalize PETSc/SLEPs
-#ifdef USE_SLEPC
-  SlepcFinalize();
-#else
-  PetscFinalize();
-#endif
-
-//! Finalize MPI
 #ifdef USE_MPI
-  MPI_Finalize();
+#include <mpi.h>
 #endif
+#ifdef USE_OPENMP
+#include <omp.h>
+#endif
+#include "Blobs/Blob-Function.hpp"
+#include "Blobs/Blobs.hpp"
+#include "Macros.hpp"
+
+extern PetscMPIInt size_MPI;
+extern PetscMPIInt rank_MPI;
+
+/************************************************************************/
+
+PetscErrorCode BC_Sphere::add_barrier_potential(PetscScalar *V,
+                                                const Eigen::Vector3d x_u_k1) const {
+  PetscFunctionBeginUser;
+
+  //! One-sided distance to the sphere: 0 inside Ω, ||x-c|| - R outside
+  const PetscScalar gap = (x_u_k1 - center_sphere).norm() - radius_sphere;
+  *V = (gap > 0.0) ? 0.5 * penalty * DSQR(gap) : 0.0;
+
+  PetscFunctionReturn(PETSC_SUCCESS);
 }
 
-/********************************************************************************/
+/************************************************************************/
+
+PetscErrorCode BC_Sphere::add_barrier_forces(Eigen::Vector3d &D_V_Dq_u,
+                                             const Eigen::Vector3d x_u_k1) const {
+
+  PetscFunctionBeginUser;
+
+  const Eigen::Vector3d radial = x_u_k1 - center_sphere;
+  const PetscScalar radius = radial.norm();
+  const PetscScalar gap = radius - radius_sphere;
+  //! dV/dx = C * gap * e_r outside Ω, and 0 inside (minimizer pushes back in)
+  if (gap > 0.0 && radius > 0.0)
+    D_V_Dq_u = penalty * gap * (radial / radius);
+  else
+    D_V_Dq_u.setZero();
+
+  PetscFunctionReturn(PETSC_SUCCESS);
+}
+
+/************************************************************************/
+
+Eigen::Vector3d InjectionPointRegion::sample(std::mt19937_64 &rng) const {
+  if (jitter_ <= 0.0)
+    return x_;
+
+  std::normal_distribution<double> normal(0.0, jitter_);
+  for (int attempt = 0; attempt < 64; attempt++) {
+    Eigen::Vector3d x = x_;
+    x(0) += normal(rng);
+    x(1) += normal(rng);
+    x(2) += normal(rng);
+    if ((x - center_).norm() < radius_)
+      return x;
+  }
+  return x_;
+}
+
+/************************************************************************/
+
+PetscInt SphereInjectionBC::particle_change(PetscInt n_layer, double time,
+                                            double dt) {
+  (void)n_layer;
+  (void)dt;
+
+  //! Particle k = 0 is the seed at t = 0. Particle k is due at t = k T0/n,
+  //! so at time t the count due is 1 + floor(n t / T0), capped at n.
+  PetscInt due = n_total_;
+  if (time < inject_time_) {
+    due = 1 + (PetscInt)std::floor(n_total_ * time / inject_time_ + 1e-10);
+    if (due > n_total_)
+      due = n_total_;
+    if (due < delivered_)
+      due = delivered_;
+  }
+
+  const PetscInt delta = due - delivered_;
+  delivered_ += delta;
+  return delta;
+}
+
+/************************************************************************/

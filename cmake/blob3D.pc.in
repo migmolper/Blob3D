@@ -7,5 +7,5 @@ Name: blob3D
 Description: BLOB3D blob particle method library (static)
 Version: @PROJECT_VERSION@
 Libs: -L${libdir} -lblob3D
-Cflags: -I${includedir}/BLOB3D@BLOB3D_PC_CFLAGS@
+Cflags: -I${includedir}/BLOB3D @BLOB3D_PC_CFLAGS@
 Requires: @BLOB3D_PC_REQUIRES@

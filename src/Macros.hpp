@@ -15,6 +15,9 @@
 #include "petscis.h"
 #include <Eigen/Dense>
 #include <iostream>
+#include <random>
+#include <string>
+#include <utility>
 #include <petsc/private/dmimpl.h>
 #include <petscao.h>
 #include <petscdm.h>
@@ -188,7 +191,7 @@ typedef struct dump_file {
 
 /*******************************************************/
 
-class Simulation;
+class boundaryCondition;
 
 /**
  * @brief Abstract base class for user-defined JKO / mass-transport equations.
@@ -252,7 +255,8 @@ public:
   evaluate_JKO(PetscScalar *JKO_system, PetscScalar Delta_t, const Vec rho,
                const Vec q_k1, const Vec q_k, const Vec beta_k1,
                const Vec beta_k, const Vec mass,
-               const ParticleTopology *particle_topology) = 0;
+               const ParticleTopology *particle_topology,
+               const boundaryCondition &boundary_conditions) = 0;
 
   /**
    * @brief Evaluate the position gradient of the discrete JKO functional.
@@ -260,8 +264,8 @@ public:
   virtual PetscErrorCode
   evaluate_D_JKO_Dq(Vec D_JKO_Dq, PetscScalar Delta_t, const Vec rho_k1,
                     const Vec x_k1, const Vec x_k, const Vec beta_k1,
-                    const Vec mass,
-                    const ParticleTopology *particle_topology) = 0;
+                    const Vec mass, const ParticleTopology *particle_topology,
+                    const boundaryCondition &boundary_conditions) = 0;
 };
 
 /*******************************************************/
@@ -275,15 +279,99 @@ public:
    * @param x The particle position.
    * @return The potential between the particle and the boundary.
    */
-  virtual PetscScalar potential(const Eigen::Vector3d &x) const = 0;
+  virtual PetscErrorCode
+  add_barrier_potential(PetscScalar *V, const Eigen::Vector3d x_u_k1) const = 0;
 
   /**
    * @brief Calculate the gradient of the potential between the particle and the boundary.
    * @param x The particle position.
    * @return The gradient of the potential between the particle and the boundary.
    */
-  virtual Eigen::Vector3d gradient_potential(const Eigen::Vector3d &x) const = 0;
+  virtual PetscErrorCode add_barrier_forces(Eigen::Vector3d &D_V_Dq_u,
+                                            const Eigen::Vector3d x_u_k1) const = 0;
+};
 
+/*******************************************************/
+
+/**
+ * @brief Geometric region (boundary layer B_l) where particles are counted,
+ * inserted or removed.
+ */
+class ParticleRegion {
+public:
+  virtual ~ParticleRegion() {}
+
+  /** @brief True if the point lies inside the region */
+  virtual bool contains(const Eigen::Vector3d &x) const = 0;
+
+  /** @brief Draw a point uniformly distributed inside the region */
+  virtual Eigen::Vector3d sample(std::mt19937_64 &rng) const = 0;
+
+  /** @brief Volume of the region |B_l| */
+  virtual double volume() const = 0;
+
+  /** @brief Area of the boundary patch |A_l| the layer is attached to */
+  virtual double base_area() const = 0;
+};
+
+/*******************************************************/
+
+/**
+ * @brief Properties assigned to newly injected particles.
+ *
+ * Geometry-free: the example chooses where particles are created
+ * (ParticleRegion) and the library only copies these values onto them.
+ */
+struct ParticleTemplate {
+  //! @param mass: particle mass m_p
+  double mass{0.0};
+  //! @param beta: width parameter of the Gaussian blob
+  double beta{0.0};
+  //! @param rho: initial value of the density field (recomputed by the solver)
+  double rho{0.0};
+};
+
+/*******************************************************/
+
+/**
+ * @brief Base class of a boundary condition enforced by exchanging particles
+ * with the environment through a boundary layer.
+ */
+class PracticleFactory {
+public:
+  PracticleFactory(const ParticleRegion &layer, ParticleTemplate particle,
+                   std::string name)
+      : layer_(layer), particle_(particle), name_(std::move(name)) {}
+
+  virtual ~PracticleFactory() {}
+
+  /**
+   * @brief Signed number of particles to exchange this step
+   *
+   * Must be deterministic: it is evaluated redundantly on every MPI rank with
+   * identical arguments.
+   *
+   * @param n_layer Global number of particles currently in the layer
+   * @param time Current time t_{k+1}
+   * @param dt Time step
+   * @return > 0 particles to inject, < 0 particles to remove
+   */
+  virtual PetscInt particle_change(PetscInt n_layer, double time,
+                                   double dt) = 0;
+
+  const ParticleRegion &layer() const { return layer_; }
+  const ParticleTemplate &particle() const { return particle_; }
+  const std::string &name() const { return name_; }
+
+  //! Statistics of the last exchange (global counts)
+  PetscInt last_injected{0};
+  PetscInt last_removed{0};
+  PetscInt last_layer_count{0};
+
+protected:
+  const ParticleRegion &layer_;
+  ParticleTemplate particle_;
+  std::string name_;
 };
 
 /**

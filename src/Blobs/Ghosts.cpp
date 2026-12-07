@@ -71,10 +71,6 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
     PetscFunctionReturn(PETSC_ERR_RETURN);
   }
 
-  //! Get global size
-  PetscInt n_global_size = 0;
-  PetscCall(DMSwarmGetSize(simulation.dm(), &n_global_size));
-
   //! Get local size
   PetscInt n_local_size = 0;
   PetscCall(DMSwarmGetLocalSize(simulation.dm(), &n_local_size));
@@ -122,9 +118,19 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
                             (void**)&mean_q_ptr));
   Eigen::Map<MatrixType> mean_q(mean_q_ptr, n_local_size, dim);
 
+  //! One slot per neighbor direction. A particle on a partition edge is
+  //! queued once for every adjacent rank, so the list is longer than n_global.
+  const int n_neighbor_dirs = 26;
+  const int max_ghost = n_local_size * n_neighbor_dirs;
   int num_ghost = 0;
-  int* idx_ghost = (int*)malloc(n_global_size * sizeof(int));
-  int* rank_ghost = (int*)malloc(n_global_size * sizeof(int));
+  int* idx_ghost = NULL;
+  int* rank_ghost = NULL;
+  if (max_ghost > 0) {
+    idx_ghost = (int*)malloc((size_t)max_ghost * sizeof(int));
+    rank_ghost = (int*)malloc((size_t)max_ghost * sizeof(int));
+    PetscCheck(idx_ghost && rank_ghost, PETSC_COMM_SELF, PETSC_ERR_MEM,
+               "Cannot allocate ghost send lists (%d entries)", max_ghost);
+  }
 
   for (int site_i = 0; site_i < n_local_size; site_i++) {
 
@@ -144,6 +150,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ll + buffer_width;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_m1_m1_m1;
         num_ghost++;
@@ -164,6 +172,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ll + buffer_width;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_0_m1_m1;
         num_ghost++;
@@ -184,6 +194,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ll + buffer_width;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_p1_m1_m1;
         num_ghost++;
@@ -204,6 +216,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ll + buffer_width;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_m1_0_m1;
         num_ghost++;
@@ -224,6 +238,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ll + buffer_width;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_0_0_m1;
         num_ghost++;
@@ -244,6 +260,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ll + buffer_width;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_p1_0_m1;
         num_ghost++;
@@ -264,6 +282,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ll + buffer_width;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_m1_p1_m1;
         num_ghost++;
@@ -284,6 +304,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ll + buffer_width;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_0_p1_m1;
         num_ghost++;
@@ -304,6 +326,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ll + buffer_width;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_p1_p1_m1;
         num_ghost++;
@@ -324,6 +348,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_m1_m1_0;
         num_ghost++;
@@ -344,6 +370,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_0_m1_0;
         num_ghost++;
@@ -364,6 +392,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_p1_m1_0;
         num_ghost++;
@@ -384,6 +414,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_m1_0_0;
         num_ghost++;
@@ -406,6 +438,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_p1_0_0;
         num_ghost++;
@@ -426,6 +460,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_m1_p1_0;
         num_ghost++;
@@ -446,6 +482,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_0_p1_0;
         num_ghost++;
@@ -466,6 +504,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_p1_p1_0;
         num_ghost++;
@@ -486,6 +526,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_m1_m1_p1;
         num_ghost++;
@@ -506,6 +548,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_0_m1_p1;
         num_ghost++;
@@ -526,6 +570,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_p1_m1_p1;
         num_ghost++;
@@ -546,6 +592,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_m1_0_p1;
         num_ghost++;
@@ -566,6 +614,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_0_0_p1;
         num_ghost++;
@@ -586,6 +636,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_p1_0_p1;
         num_ghost++;
@@ -606,6 +658,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_m1_p1_p1;
         num_ghost++;
@@ -626,6 +680,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_0_p1_p1;
         num_ghost++;
@@ -646,6 +702,8 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
       buffer_coords[5] = Z_ur;
 
       if (In_Out_Mesh_Closed(mean_q_i, buffer_coords)) {  //!
+        PetscCheck(num_ghost < max_ghost, PETSC_COMM_SELF, PETSC_ERR_PLIB,
+                   "Ghost send list exceeded %d entries", max_ghost);
         idx_ghost[num_ghost] = site_i;
         rank_ghost[num_ghost] = rank_p1_p1_p1;
         num_ghost++;

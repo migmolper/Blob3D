@@ -13,7 +13,11 @@
 #define BLOB3D_SIMULATION_HPP
 
 #include "Macros.hpp"
+#include <cstdint>
 #include <utility>
+#include <vector>
+
+class PracticleFactory;
 
 /*******************************************************/
 
@@ -21,7 +25,8 @@
  * @brief Thermodynamic environment driving the simulation
  *
  */
-struct Environment {
+struct Environment
+{
 
   //! @param pressure: Environmental value of the pressure
   double pressure{0.0};
@@ -42,15 +47,16 @@ struct Environment {
  * Move-only. The background FE mesh attached via DMSwarmSetCellDM is destroyed
  * together with the swarm.
  */
-class ParticleSwarm {
- public:
+class ParticleSwarm
+{
+public:
   ParticleSwarm() = default;
   ~ParticleSwarm();
 
-  ParticleSwarm(ParticleSwarm&& other) noexcept;
-  ParticleSwarm& operator=(ParticleSwarm&& other) noexcept;
-  ParticleSwarm(const ParticleSwarm&) = delete;
-  ParticleSwarm& operator=(const ParticleSwarm&) = delete;
+  ParticleSwarm(ParticleSwarm &&other) noexcept;
+  ParticleSwarm &operator=(ParticleSwarm &&other) noexcept;
+  ParticleSwarm(const ParticleSwarm &) = delete;
+  ParticleSwarm &operator=(const ParticleSwarm &) = delete;
 
   /**
    * @brief Access the owned DMSwarm
@@ -70,19 +76,19 @@ class ParticleSwarm {
    * @brief Number of particles in the global domain
    */
   PetscInt n_global() const { return n_global_; }
-  PetscInt& n_global() { return n_global_; }
+  PetscInt &n_global() { return n_global_; }
 
   /**
    * @brief Number of particles in the local domain (without ghost)
    */
   PetscInt n_local() const { return n_local_; }
-  PetscInt& n_local() { return n_local_; }
+  PetscInt &n_local() { return n_local_; }
 
   /**
    * @brief Number of ghost particles in the local domain
    */
   PetscInt n_ghost() const { return n_ghost_; }
-  PetscInt& n_ghost() { return n_ghost_; }
+  PetscInt &n_ghost() { return n_ghost_; }
 
   /**
    * @brief Destroy owned PETSc objects and reset counts
@@ -99,7 +105,7 @@ class ParticleSwarm {
    */
   void adopt(DM dm, AO dump2petsc, PetscInt n_global, PetscInt n_local);
 
- private:
+private:
   /*! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    @brief System information
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - !*/
@@ -129,15 +135,16 @@ class ParticleSwarm {
  * Each entry is an IS listing the mechanical neighbors of a local (ghosted)
  * particle. Ownership of the IS array is transferred via adopt().
  */
-class NeighborTopology {
- public:
+class NeighborTopology
+{
+public:
   NeighborTopology() = default;
   ~NeighborTopology();
 
-  NeighborTopology(NeighborTopology&& other) noexcept;
-  NeighborTopology& operator=(NeighborTopology&& other) noexcept;
-  NeighborTopology(const NeighborTopology&) = delete;
-  NeighborTopology& operator=(const NeighborTopology&) = delete;
+  NeighborTopology(NeighborTopology &&other) noexcept;
+  NeighborTopology &operator=(NeighborTopology &&other) noexcept;
+  NeighborTopology(const NeighborTopology &) = delete;
+  NeighborTopology &operator=(const NeighborTopology &) = delete;
 
   /**
    * @brief Take ownership of an array of IS objects of length @p n
@@ -145,7 +152,7 @@ class NeighborTopology {
    * @param neighs Array of IS (mechanical neighbors per site)
    * @param n Length of the array (typically local ghosted size)
    */
-  void adopt(IS* neighs, PetscInt n);
+  void adopt(IS *neighs, PetscInt n);
 
   /**
    * @brief Destroy all IS objects and free the array
@@ -157,8 +164,8 @@ class NeighborTopology {
   /**
    * @brief Raw pointer to the IS array (may be nullptr)
    */
-  IS* data() const { return neighs_; }
-  IS*& data() { return neighs_; }
+  IS *data() const { return neighs_; }
+  IS *&data() { return neighs_; }
 
   /**
    * @brief Number of IS entries currently owned
@@ -170,13 +177,13 @@ class NeighborTopology {
    */
   bool empty() const { return neighs_ == nullptr; }
 
- private:
+private:
   /*! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    @brief Topological variables of each site
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - !*/
 
   //! @param neighs_: Local indices of mechanical neighbors per site
-  IS* neighs_{nullptr};
+  IS *neighs_{nullptr};
 
   //! @param n_: Length of neighs_
   PetscInt n_{0};
@@ -191,15 +198,16 @@ class NeighborTopology {
  * call initialize() (PETSc error-code style). Topology helpers mirror the
  * former DMSwarm*BlobsTopology API.
  */
-class Simulation {
- public:
+class Simulation
+{
+public:
   Simulation() = default;
   ~Simulation();
 
-  Simulation(Simulation&&) noexcept = default;
-  Simulation& operator=(Simulation&&) noexcept = default;
-  Simulation(const Simulation&) = delete;
-  Simulation& operator=(const Simulation&) = delete;
+  Simulation(Simulation &&) noexcept = default;
+  Simulation &operator=(Simulation &&) noexcept = default;
+  Simulation(const Simulation &) = delete;
+  Simulation &operator=(const Simulation &) = delete;
 
   /**
    * @brief Create the background mesh, DMSwarm fields and dump→PETSc mapping
@@ -209,7 +217,7 @@ class Simulation {
    * @param r_cutoff Cutoff radius used to size the background mesh
    * @return PetscErrorCode
    */
-  PetscErrorCode initialize(const dump_file& dump, BackgroundMeshType mesh_type,
+  PetscErrorCode initialize(const dump_file &dump, BackgroundMeshType mesh_type,
                             double r_cutoff);
 
   /**
@@ -227,6 +235,25 @@ class Simulation {
    * @return PetscErrorCode
    */
   PetscErrorCode regenerate_topology(double buffer_width);
+
+  /**
+   * @brief Destroy topology, apply the particle-exchange boundary conditions
+   * (Dirichlet / Neumann particle injection and removal), rebin particles and
+   * rebuild ghosts + neighbors.
+   *
+   * This is the projection step of Pandolfi, Romero & Ortiz (2025), Sec. 4.2,
+   * and must be called after the unconstrained diffusion step.
+   *
+   * @param buffer_width Search / ghost buffer width
+   * @param bcs Particle-exchange boundary conditions
+   * @param time Current time t_{k+1}
+   * @param dt Time step
+   * @return PetscErrorCode
+   */
+  PetscErrorCode
+  regenerate_topology(double buffer_width,
+                      const std::vector<PracticleFactory *> &bcs,
+                      double time, double dt);
 
   /**
    * @brief Assign owned `local-idx` = rstart + i for VecCreateGhostWithArray.
@@ -248,14 +275,14 @@ class Simulation {
   /**
    * @brief Access the particle swarm sub-object
    */
-  ParticleSwarm& particles() { return particles_; }
-  const ParticleSwarm& particles() const { return particles_; }
+  ParticleSwarm &particles() { return particles_; }
+  const ParticleSwarm &particles() const { return particles_; }
 
   /**
    * @brief Access the neighbor topology sub-object
    */
-  NeighborTopology& topology() { return topology_; }
-  const NeighborTopology& topology() const { return topology_; }
+  NeighborTopology &topology() { return topology_; }
+  const NeighborTopology &topology() const { return topology_; }
 
   /**
    * @brief Set a fixed radius for the neighbour search.
@@ -278,8 +305,8 @@ class Simulation {
   /**
    * @brief Access the thermodynamic environment
    */
-  Environment& env() { return env_; }
-  const Environment& env() const { return env_; }
+  Environment &env() { return env_; }
+  const Environment &env() const { return env_; }
 
   /*! - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    @brief Convenience accessors used throughout the solvers
@@ -292,21 +319,63 @@ class Simulation {
 
   //! @param n_sites_global: Number of particles in the global domain
   PetscInt n_sites_global() const { return particles_.n_global(); }
-  PetscInt& n_sites_global() { return particles_.n_global(); }
+  PetscInt &n_sites_global() { return particles_.n_global(); }
 
   //! @param n_sites_local: Number of particles in the local domain (without ghost)
   PetscInt n_sites_local() const { return particles_.n_local(); }
-  PetscInt& n_sites_local() { return particles_.n_local(); }
+  PetscInt &n_sites_local() { return particles_.n_local(); }
 
   //! @param n_ghost: Number of ghost particles in the local domain
   PetscInt n_ghost() const { return particles_.n_ghost(); }
-  PetscInt& n_ghost() { return particles_.n_ghost(); }
+  PetscInt &n_ghost() { return particles_.n_ghost(); }
 
   //! @param mechanical_neighs_idx: Local indices of mechanical neighbors
-  IS* mechanical_neighs_idx() const { return topology_.data(); }
-  IS*& mechanical_neighs_idx() { return topology_.data(); }
+  IS *mechanical_neighs_idx() const { return topology_.data(); }
+  IS *&mechanical_neighs_idx() { return topology_.data(); }
 
- private:
+  //! @brief Next free permanent particle id (`idx` field) for injection
+  PetscInt next_particle_id() const { return next_particle_id_; }
+  PetscInt &next_particle_id() { return next_particle_id_; }
+
+  //! @brief Seed of the random generator shared by all ranks for injection
+  std::uint64_t exchange_seed() const { return exchange_seed_; }
+  void set_exchange_seed(std::uint64_t seed) { exchange_seed_ = seed; }
+
+  /**
+   * @brief Neighbor search radius in units of the blob width: particles j
+   * with |x_i - x_j| <= k / sqrt(beta_i) are neighbors of i.
+   *
+   * The ghost buffer width passed to generate_topology() /
+   * regenerate_topology() must be at least k / sqrt(beta), otherwise owned
+   * particles near partition faces miss neighbors on other ranks.
+   */
+  double neighbor_cutoff_factor() const { return neighbor_cutoff_factor_; }
+  void set_neighbor_cutoff_factor(double k) { neighbor_cutoff_factor_ = k; }
+
+  //! @brief Number of particle-exchange steps performed so far
+  PetscInt exchange_counter() const { return exchange_counter_; }
+  PetscInt &exchange_counter() { return exchange_counter_; }
+
+private:
+  /**
+   * @brief Shared implementation of regenerate_topology
+   */
+  PetscErrorCode regenerate_topology_impl(
+      double buffer_width, const std::vector<PracticleFactory *> *bcs,
+      double time, double dt);
+
+  //! @param next_particle_id_: Next free permanent particle id
+  PetscInt next_particle_id_{0};
+
+  //! @param exchange_seed_: Seed of the shared injection RNG
+  std::uint64_t exchange_seed_{5489u};
+
+  //! @param exchange_counter_: Number of exchange steps performed
+  PetscInt exchange_counter_{0};
+
+  //! @param neighbor_cutoff_factor_: Neighbor radius = k / sqrt(beta)
+  double neighbor_cutoff_factor_{1.0};
+
   //! @param particles_: Particle swarm and site counts
   ParticleSwarm particles_;
 

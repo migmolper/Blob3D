@@ -57,6 +57,14 @@ logs
 /examples/sphere/outputs
 /examples/sphere/exe
 
+/examples/tube/build
+/examples/tube/outputs
+/examples/tube/exe
+
+/examples/alloy/build
+/examples/alloy/outputs
+/examples/alloy/exe
+
 /examples/alloy/build
 /examples/alloy/outputs
 /examples/alloy/exe
@@ -68,6 +76,9 @@ logs
 # Test enviroment for hercules
 /test/hercules/build 
 /test/hercules/exe-tasting-SOLERA
+
+!/configs/MM/configure.sh
+!/configs/MM/CMakeLists.txt
 
 # The file containing environment variables 
 .env    

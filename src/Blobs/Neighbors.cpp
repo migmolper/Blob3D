@@ -39,6 +39,9 @@ PetscErrorCode DMSwarmCreateNeighborsBlobs(Simulation &simulation)
   //! Get the local size
   PetscInt n_sites_local = simulation.n_sites_local();
 
+  //! Search radius in units of the blob width 1/sqrt(beta)
+  const double cutoff_factor = simulation.neighbor_cutoff_factor();
+
   //! Get the local size (ghosted)
   PetscInt n_sites_local_ghosted;
   PetscCall(DMSwarmGetLocalSize(simulation.dm(), &n_sites_local_ghosted));
@@ -84,11 +87,10 @@ PetscErrorCode DMSwarmCreateNeighborsBlobs(Simulation &simulation)
     //! Get mean position of site i
     Eigen::Vector3d mean_q_i = mean_q.block<1, 3>(site_i, 0);
 
-    //! Get the cutoff radius (fixed one if set, otherwise 1/sqrt(beta_i))
+    //! Get the cutoff radius: k / sqrt(beta_i), k = neighbor_cutoff_factor.
+    //! The Gaussian blob decays as exp(-k^2) at the cutoff.
     double beta_i = beta_ptr[site_i];
-    double r_cutoff = (simulation.neighbor_cutoff() > 0.0)
-                          ? simulation.neighbor_cutoff()
-                          : 1.0 / sqrt(beta_i);
+    double r_cutoff = cutoff_factor / sqrt(beta_i);
 
     //! Create auxiliar list to store the diffusive neighbors of the site i
     unsigned int num_neigh_i = 0;
