@@ -51,7 +51,7 @@
 #include "Boundaries/Neumann.hpp"
 #include "tube.hpp"
 #include "Macros.hpp"
-#include "Potentials/Advection-Diff-OpenMP.hpp"
+#include "Potentials/Fokker-Planck.hpp"
 #include "Solvers/Mass-Transport-JKO-TAO.hpp"
 #include "Variables.hpp"
 #include <Eigen/Dense>
@@ -394,7 +394,7 @@ int main(int argc, char **argv) {
     /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
       Equations, barrier and particle-exchange boundaries
       - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-    AdvectionDiffusionEquations system_equations(kappa, rho0);
+    FokkerPlanckEquations system_equations(kappa, rho0);
     BC_Tube barrier(R, Eigen::Vector2d(0.0, 0.0), z_wall_lo, z_wall_hi,
                     penalty);
 

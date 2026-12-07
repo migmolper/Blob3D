@@ -1,7 +1,7 @@
 /**
  * @file Potentials/Fokker-Planck.cpp
  * @author Miguel Molinos ([migmolper](https://github.com/migmolper))
- * @brief Advection–diffusion GoverningEquations implementation.
+ * @brief Fokker-Planck GoverningEquations implementation.
  * @version 0.1
  * @date 2025-10-14
  *
