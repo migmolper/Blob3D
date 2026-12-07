@@ -96,11 +96,9 @@ static PetscErrorCode compute_RHS(Tao tao, Vec X_k1, Vec D_JKO_Dx, void *ctx);
 
 /************************************************************************/
 
-PetscErrorCode
-Mass_Trasport_Advection_Diffusion(PetscReal dt, Simulation &simulation,
-                                  GoverningEquations &system_equations,
-                                  boundaryCondition &boundary_conditions,
-                                  PetscReal buffer_width) {
+PetscErrorCode Mass_Trasport_Advection_Diffusion(
+    PetscReal dt, Simulation &simulation, GoverningEquations &system_equations,
+    boundaryCondition &boundary_conditions, PetscReal buffer_width) {
 
   PetscFunctionBeginUser;
 
@@ -195,6 +193,11 @@ static PetscErrorCode Advection(PetscReal dt, Simulation &simulation,
   PetscScalar *mean_q_ptr; //! Mean position pointer
   PetscCall(DMSwarmGetField(simulation.dm(), "mean-q", NULL, NULL,
                             (void **)&mean_q_ptr));
+  Vec position; //! Mean position PETSc vector
+  PetscCall(VecCreateGhostWithArray(PETSC_COMM_WORLD, n_dof_local,
+                                    PETSC_DETERMINE, n_dof_ghost, idx_dof_ghost,
+                                    mean_q_ptr, &position));
+  PetscCall(VecSetUp(position));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Get momentum vector
@@ -202,42 +205,31 @@ static PetscErrorCode Advection(PetscReal dt, Simulation &simulation,
   PetscScalar *mean_p_ptr; //! Mean momentum pointer
   PetscCall(DMSwarmGetField(simulation.dm(), "mean-p", NULL, NULL,
                             (void **)&mean_p_ptr));
-
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Get mass
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  PetscScalar *mass_ptr; //! Mass pointer
-  PetscCall(
-      DMSwarmGetField(simulation.dm(), "mass", NULL, NULL, (void **)&mass_ptr));
-
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Compute advection
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-#pragma omp parallel for schedule(runtime)
-  for (int site_i = 0; site_i < n_sites_local; site_i++) {
-    for (int alpha = 0; alpha < dim; alpha++) {
-      mean_p_ptr[site_i * dim + alpha] +=
-          (mean_q_ptr[site_i * dim + alpha] / mass_ptr[site_i]) * dt;
-    }
-  }
-
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-  Enforce periodic bcc and restore mean-q data
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  Vec X; //! Mean position PETSc vector
+  Vec momentum;
   PetscCall(VecCreateGhostWithArray(PETSC_COMM_WORLD, n_dof_local,
                                     PETSC_DETERMINE, n_dof_ghost, idx_dof_ghost,
-                                    mean_q_ptr, &X));
-  PetscCall(VecSetUp(X));
+                                    mean_p_ptr, &momentum));
+  PetscCall(VecSetUp(momentum));
 
-  //! Update ghost values in the mean_q array
-  PetscCall(VecGhostUpdateBegin(X, INSERT_VALUES, SCATTER_FORWARD));
-  PetscCall(VecGhostUpdateEnd(X, INSERT_VALUES, SCATTER_FORWARD));
+  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    Drop the momentum inherited from the previous time step. The carrier
+    velocity is an external field; until one is supplied it is identically
+    zero, so this stage does not move the particles.
+    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+  PetscCall(VecSet(momentum, 0.0));
 
-  //! Enforce periodic bcc on the ghost particles
-  PetscCall(VecEnforceGhostBlobsPeriodic(X, box_idx_ptr, background_mesh));
+  Vec velocity;
+  PetscCall(VecDuplicate(position, &velocity));
+  PetscCall(VecSet(velocity, 0.0));
+  PetscCall(VecAXPY(position, dt, velocity));
+  PetscCall(VecGhostUpdateBegin(position, INSERT_VALUES, SCATTER_FORWARD));
+  PetscCall(VecGhostUpdateEnd(position, INSERT_VALUES, SCATTER_FORWARD));
+  PetscCall(
+      VecEnforceGhostBlobsPeriodic(position, box_idx_ptr, background_mesh));
 
-  //! Copy the updated ghost values back to the mean_q array
+  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    Restore mean-q data
+    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   PetscCall(DMSwarmRestoreField(simulation.dm(), "mean-q", NULL, NULL,
                                 (void **)&mean_q_ptr));
 
@@ -246,12 +238,6 @@ static PetscErrorCode Advection(PetscReal dt, Simulation &simulation,
      - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   PetscCall(DMSwarmRestoreField(simulation.dm(), "mean-p", NULL, NULL,
                                 (void **)&mean_p_ptr));
-
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-  Restore mass data
-   - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  PetscCall(DMSwarmRestoreField(simulation.dm(), "mass", NULL, NULL,
-                                (void **)&mass_ptr));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Restore Periodic box index
@@ -266,10 +252,18 @@ static PetscErrorCode Advection(PetscReal dt, Simulation &simulation,
                                 (void **)&local_idx_ptr));
   free(idx_dof_ghost);
 
+  for (PetscInt site_u = 0; site_u < n_sites_local_ghosted; site_u++) {
+    PetscCall(DMSwarmRestoreParticleNeighbors(&blob_topology[site_u],
+                                              mechanical_neighs_idx[site_u]));
+  }
+  free(blob_topology);
+
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Free work space.
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  PetscCall(VecDestroy(&X));
+  PetscCall(VecDestroy(&position));
+  PetscCall(VecDestroy(&velocity));
+  PetscCall(VecDestroy(&momentum));
 
   PetscFunctionReturn(PETSC_SUCCESS);
 }
@@ -374,6 +368,18 @@ static PetscErrorCode JKO_Diffusion(PetscReal dt, Simulation &simulation,
   PetscCall(VecGhostUpdateBegin(X_k, INSERT_VALUES, SCATTER_FORWARD));
   PetscCall(VecGhostUpdateEnd(X_k, INSERT_VALUES, SCATTER_FORWARD));
   PetscCall(VecEnforceGhostBlobsPeriodic(X_k, box_idx_ptr, background_mesh));
+
+  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    Get momentum vector
+    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+  PetscScalar *mean_p_ptr; //! Mean momentum pointer
+  PetscCall(DMSwarmGetField(simulation.dm(), "mean-p", NULL, NULL,
+                            (void **)&mean_p_ptr));
+  Vec momentum;
+  PetscCall(VecCreateGhostWithArray(PETSC_COMM_WORLD, n_dof_local,
+                                    PETSC_DETERMINE, n_dof_ghost, idx_dof_ghost,
+                                    mean_p_ptr, &momentum));
+  PetscCall(VecSetUp(momentum));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Initialize Jacobian matrix
@@ -561,14 +567,32 @@ static PetscErrorCode JKO_Diffusion(PetscReal dt, Simulation &simulation,
                           TaoConvergedReasons[min_JKO_reason]));
   }
 
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Enforce periodic bcc and restore mean-q data
-   - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+  //! Set bcc to the new solution
   PetscCall(VecGhostUpdateBegin(X_k1, INSERT_VALUES, SCATTER_FORWARD));
   PetscCall(VecGhostUpdateEnd(X_k1, INSERT_VALUES, SCATTER_FORWARD));
   PetscCall(VecEnforceGhostBlobsPeriodic(X_k1, box_idx_ptr, background_mesh));
+
+  //! Diffusive contribution, estimated after the JKO update:
+  //! p = m (q_after - q_before) / dt. Mass is one scalar per particle.
+  PetscCall(VecWAXPY(momentum, -1.0, X_k, X_k1));
+  PetscCall(VecScale(momentum, 1.0 / dt));
+  for (PetscInt i = 0; i < n_sites_local; i++) {
+    const PetscScalar m_i = mass_ptr[i];
+    for (unsigned int a = 0; a < dim; a++)
+      mean_p_ptr[i * dim + a] *= m_i;
+  }
+
+  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    Enforce periodic bcc and restore mean-q data
+   - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   PetscCall(DMSwarmRestoreField(simulation.dm(), "mean-q", NULL, NULL,
                                 (void **)&mean_q_ptr));
+
+  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    Restore momentum vector
+    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+  PetscCall(DMSwarmRestoreField(simulation.dm(), "mean-p", NULL, NULL,
+                                (void **)&mean_p_ptr));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Restore molar fraction data
@@ -616,6 +640,8 @@ static PetscErrorCode JKO_Diffusion(PetscReal dt, Simulation &simulation,
   PetscCall(VecDestroy(&D_JKO_Dx));
   PetscCall(VecDestroy(&X_k1));
   PetscCall(VecDestroy(&X_k));
+  PetscCall(VecDestroy(&mass));
+  PetscCall(VecDestroy(&momentum));
   PetscCall(VecDestroy(&rho_k1));
   PetscCall(VecDestroy(&beta_k1));
   PetscCall(VecDestroy(&beta_k));
@@ -698,9 +724,9 @@ static PetscErrorCode compute_F0_and_RHS(Tao tao, Vec X_k1,
     Compute internal energy: JKO and barrier potential terms
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   *JKO_system = 0.0;
-  PetscCall(system_equations.evaluate_JKO(
-      JKO_system, Delta_t, rho_k1, X_k1, X_k, beta_k1, beta_k, mass,
-      blob_topology, boundary_conditions));
+  PetscCall(system_equations.evaluate_JKO(JKO_system, Delta_t, rho_k1, X_k1,
+                                          X_k, beta_k1, beta_k, mass,
+                                          blob_topology, boundary_conditions));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Set the RHS to {mean_q_ref - mean_q}. This allow us to enforce the
