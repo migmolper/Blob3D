@@ -408,12 +408,29 @@ PetscErrorCode Simulation::initialize(const dump_file &Simulation_file,
   PetscCall(DMSwarmRegisterPetscDatatypeField(blobs_data, "idx-bcc-beta", 1,
                                               PETSC_INT));
 
+  //! Age of the particle. Starts at 0 and grows by dt on every time step.
+  PetscCall(DMSwarmRegisterPetscDatatypeField(blobs_data, "age", 1,
+                                              PETSC_REAL));
+
   //!
   PetscCall(DMSwarmFinalizeFieldRegister(blobs_data));
   PetscCall(DMSwarmSetLocalSizes(blobs_data, n_particles, BufferLenght));
 
   //! Initialize the particles using dump information
   PetscCall(InitializeBlobs_DMDA(&blobs_data, Simulation_file));
+
+  //! Initial particles start with age 0
+  {
+    PetscInt n_loc = 0;
+    PetscReal *birth_ptr;
+    PetscCall(DMSwarmGetLocalSize(blobs_data, &n_loc));
+    PetscCall(DMSwarmGetField(blobs_data, "age", NULL, NULL,
+                              (void **)&birth_ptr));
+    for (PetscInt i = 0; i < n_loc; i++)
+      birth_ptr[i] = 0.0;
+    PetscCall(DMSwarmRestoreField(blobs_data, "age", NULL, NULL,
+                                  (void **)&birth_ptr));
+  }
 
   //! Sync normalized swarm coordinates used by DMSwarmMigrate
   PetscCall(DMSwarmSyncCoorFromMeanQ_DM(blobs_data));
@@ -442,6 +459,10 @@ PetscErrorCode Simulation::initialize(const dump_file &Simulation_file,
 
   //! Contiguous Vec layout ids for the initial partition
   PetscCall(renumber_local_indices());
+
+  //! Permanent ids of the dump are 0..n-1: injected particles start at n
+  next_particle_id_ = n_particles;
+  exchange_counter_ = 0;
 
   PetscFunctionReturn(PETSC_SUCCESS);
 }

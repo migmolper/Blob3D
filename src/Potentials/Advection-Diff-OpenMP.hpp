@@ -37,13 +37,14 @@ public:
   evaluate_JKO(PetscScalar *JKO_system, PetscScalar Delta_t, const Vec rho,
                const Vec q_k1, const Vec q_k, const Vec beta_k1,
                const Vec beta_k, const Vec mass,
-               const ParticleTopology *particle_topology) override;
+               const ParticleTopology *particle_topology,
+               const boundaryCondition &boundary_conditions) override;
 
   PetscErrorCode
   evaluate_D_JKO_Dq(Vec D_JKO_Dq, PetscScalar Delta_t, const Vec rho_k1,
                     const Vec x_k1, const Vec x_k, const Vec beta_k1,
-                    const Vec mass,
-                    const ParticleTopology *particle_topology) override;
+                    const Vec mass, const ParticleTopology *particle_topology,
+                    const boundaryCondition &boundary_conditions) override;
 
 public:
   /** @brief Diffusion coefficient */

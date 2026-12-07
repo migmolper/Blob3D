@@ -34,7 +34,7 @@ extern PetscMPIInt rank_MPI;
 
 PetscErrorCode AdvectionDiffusionEquations::evaluate_meassure_JKO(
     Vec rho_k1, const Vec x_k1, const Vec beta_k1, const Vec mass,
-    const ParticleTopology* particle_topology) {
+    const ParticleTopology *particle_topology) {
 
   PetscFunctionBeginUser;
 
@@ -61,16 +61,16 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_meassure_JKO(
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Acces to raw data from PETSc local (ghosted) vectors
   - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  PetscScalar* rho_k1_ptr;
+  PetscScalar *rho_k1_ptr;
   PetscCall(VecGetArray(rho_k1_loc, &rho_k1_ptr));
 
-  const PetscScalar* x_k1_ptr;
+  const PetscScalar *x_k1_ptr;
   PetscCall(VecGetArrayRead(x_k1_loc, &x_k1_ptr));
 
-  const PetscScalar* beta_k1_ptr;
+  const PetscScalar *beta_k1_ptr;
   PetscCall(VecGetArrayRead(beta_k1_loc, &beta_k1_ptr));
 
-  const PetscScalar* mass_ptr;
+  const PetscScalar *mass_ptr;
   PetscCall(VecGetArrayRead(mass_loc, &mass_ptr));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -85,7 +85,7 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_meassure_JKO(
 
     //! Get topology data of subset Bu(rc)
     unsigned int size_Bu = particle_topology[site_u].size;
-    const PetscInt* list_Bu = particle_topology[site_u].list;
+    const PetscInt *list_Bu = particle_topology[site_u].list;
 
     //! @brief Compute local sum
     for (int idx_i = 0; idx_i < size_Bu; idx_i++) {
@@ -124,9 +124,10 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_meassure_JKO(
 /************************************************************************/
 
 PetscErrorCode AdvectionDiffusionEquations::evaluate_JKO(
-    PetscScalar* JKO_system, PetscScalar Delta_t, const Vec rho_k1,
+    PetscScalar *JKO_system, PetscScalar Delta_t, const Vec rho_k1,
     const Vec x_k1, const Vec x_k, const Vec beta_k1, const Vec beta_k,
-    const Vec mass, const ParticleTopology* particle_topology) {
+    const Vec mass, const ParticleTopology *particle_topology,
+    const boundaryCondition &boundary_conditions) {
 
   PetscFunctionBeginUser;
 
@@ -155,22 +156,22 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_JKO(
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Acces to raw data from PETSc local (ghosted) vectors
   - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  const PetscScalar* rho_k1_ptr;
+  const PetscScalar *rho_k1_ptr;
   PetscCall(VecGetArrayRead(rho_k1_loc, &rho_k1_ptr));
 
-  const PetscScalar* x_k1_ptr;
+  const PetscScalar *x_k1_ptr;
   PetscCall(VecGetArrayRead(x_k1_loc, &x_k1_ptr));
 
-  const PetscScalar* x_k_ptr;
+  const PetscScalar *x_k_ptr;
   PetscCall(VecGetArrayRead(x_k_loc, &x_k_ptr));
 
-  const PetscScalar* beta_k1_ptr;
+  const PetscScalar *beta_k1_ptr;
   PetscCall(VecGetArrayRead(beta_k1_loc, &beta_k1_ptr));
 
-  const PetscScalar* beta_k_ptr;
+  const PetscScalar *beta_k_ptr;
   PetscCall(VecGetArrayRead(beta_k_loc, &beta_k_ptr));
 
-  const PetscScalar* mass_ptr;
+  const PetscScalar *mass_ptr;
   PetscCall(VecGetArrayRead(mass_loc, &mass_ptr));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -193,9 +194,13 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_JKO(
     PetscScalar dr_i_k = 1.0 / sqrt(beta_k_ptr[site_i]);
     PetscScalar Dr_i = dr_i_k1 - dr_i_k;
 
+    //! Barrier potential of the example geometry (per particle)
+    PetscScalar barrier_potential_i = 0.0;
+    boundary_conditions.add_barrier_potential(&barrier_potential_i, x_i_k1);
+    //! Compute the contribution of the JKO functional
     PetscScalar JKO_i =
         (0.5 / Delta_t) * (L2_Dphi * L2_Dphi + Dr_i * Dr_i) * m_i +
-        kappa * log(rho_k1_i / rho_ref) * m_i;
+        kappa * log(rho_k1_i / rho_ref) * m_i + barrier_potential_i * m_i;
 
     //! @brief Update local contribution of the residual equation
     JKO_local += JKO_i;
@@ -249,7 +254,8 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_JKO(
 PetscErrorCode AdvectionDiffusionEquations::evaluate_D_JKO_Dq(
     Vec D_JKO_Dq, PetscScalar Delta_t, const Vec rho_k1, const Vec x_k1,
     const Vec x_k, const Vec beta_k1, const Vec mass,
-    const ParticleTopology* particle_topology) {
+    const ParticleTopology *particle_topology,
+    const boundaryCondition &boundary_conditions) {
   PetscFunctionBeginUser;
 
   unsigned int dim = NumberDimensions;
@@ -277,22 +283,22 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_D_JKO_Dq(
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Acces to raw data from PETSc local (ghosted) vectors
   - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  PetscScalar* D_JKO_Dq_ptr;
+  PetscScalar *D_JKO_Dq_ptr;
   PetscCall(VecGetArray(D_JKO_Dq_loc, &D_JKO_Dq_ptr));
 
-  const PetscScalar* rho_k1_ptr;
+  const PetscScalar *rho_k1_ptr;
   PetscCall(VecGetArrayRead(rho_k1_loc, &rho_k1_ptr));
 
-  const PetscScalar* x_k1_ptr;
+  const PetscScalar *x_k1_ptr;
   PetscCall(VecGetArrayRead(x_k1_loc, &x_k1_ptr));
 
-  const PetscScalar* x_k_ptr;
+  const PetscScalar *x_k_ptr;
   PetscCall(VecGetArrayRead(x_k_loc, &x_k_ptr));
 
-  const PetscScalar* beta_k1_ptr;
+  const PetscScalar *beta_k1_ptr;
   PetscCall(VecGetArrayRead(beta_k1_loc, &beta_k1_ptr));
 
-  const PetscScalar* mass_ptr;
+  const PetscScalar *mass_ptr;
   PetscCall(VecGetArrayRead(mass_loc, &mass_ptr));
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -311,7 +317,7 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_D_JKO_Dq(
 
     //! Get topology data of subset Bu(rc)
     unsigned int size_Bu = particle_topology[site_u].size;
-    const PetscInt* list_Bu = particle_topology[site_u].list;
+    const PetscInt *list_Bu = particle_topology[site_u].list;
 
     //! @brief Compute local gradient of the density
     for (int idx_i = 1; idx_i < size_Bu; idx_i++) {
@@ -324,8 +330,13 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_D_JKO_Dq(
       d_rho_k1_dx_u += shapefunc.dN_i(x_u_k1, x_i_k1, beta_i) * m_i;
     }
 
-    Eigen::Vector3d D_JKO_Dq_u =
-        (Dphi / Delta_t) * m_u + kappa * (d_rho_k1_dx_u / rho_k1_u) * m_u;
+    //! Barrier force of the example geometry (per particle)
+    Eigen::Vector3d D_V_Dq_u = Eigen::Vector3d::Zero();
+    boundary_conditions.add_barrier_forces(D_V_Dq_u, x_u_k1);
+
+    Eigen::Vector3d D_JKO_Dq_u = (Dphi / Delta_t) * m_u +
+                                 kappa * (d_rho_k1_dx_u / rho_k1_u) * m_u +
+                                 D_V_Dq_u * m_u;
 
     //! Fill residual vector
     for (PetscInt alpha = 0; alpha < dim; alpha++) {
