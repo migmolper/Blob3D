@@ -13,6 +13,7 @@
 #define BC_SPHERE_HPP
 
 #include "Macros.hpp"
+#include <string>
 
 class BC_Sphere : public boundaryCondition {
 public:
@@ -59,6 +60,59 @@ public:
   PetscScalar penalty;
   /** @brief Center of the sphere */
   const Eigen::Vector3d center_sphere;
+};
+
+/*******************************************************/
+
+/**
+ * @brief Injection orifice reduced to a single point under the North pole.
+ *
+ * The paper places every particle at that point, a distance d inside the
+ * sphere. Particles sitting on exactly the same coordinate are an unstable
+ * equilibrium of the entropy (the density gradient vanishes by symmetry), so
+ * each sample is offset by an isotropic jitter of standard deviation
+ * @p jitter, small next to d, and rejected if it leaves the sphere.
+ */
+class InjectionPointRegion : public ParticleRegion {
+public:
+  InjectionPointRegion(const Eigen::Vector3d &x, double jitter, double radius,
+                       const Eigen::Vector3d &center)
+      : x_(x), jitter_(jitter), radius_(radius), center_(center) {}
+
+  bool contains(const Eigen::Vector3d &) const override { return false; }
+  Eigen::Vector3d sample(std::mt19937_64 &rng) const override;
+  double volume() const override { return 0.0; }
+  double base_area() const override { return 0.0; }
+
+private:
+  Eigen::Vector3d x_;
+  double jitter_;
+  double radius_;
+  Eigen::Vector3d center_;
+};
+
+/*******************************************************/
+
+/**
+ * @brief Insert n particles of equal mass on [0, T0], one schedule shared by
+ * every MPI rank.
+ *
+ * Particle k is due at t = k T0 / n. Particles already present at t = 0
+ * (the first one, placed in the initial dump) count as delivered.
+ */
+class SphereInjectionBC : public PracticleFactory {
+public:
+  SphereInjectionBC(const ParticleRegion &layer, ParticleTemplate particle,
+                    PetscInt n_total, double inject_time, PetscInt already)
+      : PracticleFactory(layer, particle, "north-pole"), n_total_(n_total),
+        inject_time_(inject_time), delivered_(already) {}
+
+  PetscInt particle_change(PetscInt n_layer, double time, double dt) override;
+
+private:
+  PetscInt n_total_;
+  double inject_time_;
+  PetscInt delivered_;
 };
 
 #endif /* SPHERE_HPP */

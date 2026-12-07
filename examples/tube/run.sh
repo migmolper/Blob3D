@@ -26,7 +26,7 @@ MESH_DIV="8,8,40"
 
 # Time step and blob parameter. Leave empty to derive them from the particle
 # spacing dx: DT = cfl dx^2 / kappa (Eq. 39), BETA = 1 / dx^2.
-DT="0.0001"
+DT="0.001"
 BETA="200"
 
 EXTRA_OPTS=""
@@ -58,11 +58,11 @@ ${MPI_RUN} -np ${MPI_P} ./exe \
 -tube_radius 0.5 \
 -tube_length 2.0 \
 -tube_outlet_radius 0.25 \
--tube_kappa 1.0 \
+-tube_kappa 0.1 \
 -tube_mass 1000 \
 -tube_n_initial 10000 \
 -tube_final_time 6.0 \
--tube_output_every 1 \
+-tube_output_every 10 \
 -tube_mpi_grid ${MPI_GRID} \
 -tube_mesh_div ${MESH_DIV} \
 ${BC_OPTS} \
