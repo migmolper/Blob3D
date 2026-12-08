@@ -334,6 +334,17 @@ public:
   double neighbor_cutoff_factor() const { return neighbor_cutoff_factor_; }
   void set_neighbor_cutoff_factor(double k) { neighbor_cutoff_factor_ = k; }
 
+  /**
+   * @brief Constant carrier velocity used by the advective step, q <- q + U dt.
+   * The default is zero, so the step does not move the particles.
+   */
+  const Eigen::Vector3d &advection_velocity() const {
+    return advection_velocity_;
+  }
+  void set_advection_velocity(const Eigen::Vector3d &velocity) {
+    advection_velocity_ = velocity;
+  }
+
   //! @brief Number of particle-exchange steps performed so far
   PetscInt exchange_counter() const { return exchange_counter_; }
   PetscInt &exchange_counter() { return exchange_counter_; }
@@ -357,6 +368,9 @@ private:
 
   //! @param neighbor_cutoff_factor_: Neighbor radius = k / sqrt(beta)
   double neighbor_cutoff_factor_{1.0};
+
+  //! @param advection_velocity_: Constant carrier velocity. Zero by default.
+  Eigen::Vector3d advection_velocity_{Eigen::Vector3d::Zero()};
 
   //! @param particles_: Particle swarm and site counts
   ParticleSwarm particles_;

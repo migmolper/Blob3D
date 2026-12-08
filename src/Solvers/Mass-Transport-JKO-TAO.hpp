@@ -6,8 +6,11 @@
 #define MASS_TRANSPORT_JKO_TAO_HPP
 
 #include "Simulation.hpp"
-#include <Eigen/Dense>
 
+/**
+ * Advect with simulation.advection_velocity() (zero unless the caller sets it),
+ * then take the JKO diffusion step.
+ */
 PetscErrorCode
 Mass_Trasport_Advection_Diffusion(PetscReal dt, Simulation &simulation,
                                   GoverningEquations &system_equations,

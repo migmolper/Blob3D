@@ -20,14 +20,17 @@ fi
 
 export OMP_NUM_THREADS=1
 
-MPI_P=4
-MPI_GRID="1,1,4"     # the tube is aligned with z: split along the axis
-MESH_DIV="8,8,40"
+MPI_P=8
+MPI_GRID="1,1,8"     # the tube is aligned with z: split along the axis
+MESH_DIV="80,80,80"
 
 # Time step and blob parameter. Leave empty to derive them from the particle
 # spacing dx: DT = cfl dx^2 / kappa (Eq. 39), BETA = 1 / dx^2.
 DT="0.001"
 BETA="200"
+
+# Carrier speed along the positive tube axis (+z). Zero is pure diffusion.
+AXIAL_VELOCITY="0.0"
 
 EXTRA_OPTS=""
 [ -n "$DT" ]   && EXTRA_OPTS="$EXTRA_OPTS -tube_dt $DT"
@@ -56,16 +59,19 @@ fi
 
 ${MPI_RUN} -np ${MPI_P} ./exe \
 -tube_radius 0.5 \
--tube_length 2.0 \
--tube_outlet_radius 0.25 \
+-tube_length 4.0 \
+-tube_outlet_radius 0.5 \
 -tube_kappa 0.1 \
--tube_mass 1000 \
+-tube_mass 50000 \
+-tube_cfl 0.005 \
 -tube_n_initial 10000 \
 -tube_final_time 6.0 \
--tube_output_every 10 \
+-tube_output_every 50 \
+-tube_penalty_factor 1 \
 -tube_mpi_grid ${MPI_GRID} \
 -tube_mesh_div ${MESH_DIV} \
 ${BC_OPTS} \
+-tube_axial_velocity ${AXIAL_VELOCITY} \
 ${EXTRA_OPTS} \
 -minJKO_dx_tao_gatol 1.e-2 \
 -minJKO_dx_tao_gttol 1.e-6 \

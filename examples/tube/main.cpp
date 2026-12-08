@@ -239,6 +239,8 @@ int main(int argc, char **argv) {
     PetscReal R = 0.5, L = 2.0, R_out = 0.25;
     PetscReal kappa = 1.0, TotalMass = 1000.0, final_time = 6.0, cfl = 1.0;
     PetscReal flux_in = 5000.0, blob_factor = 1.0, penalty_factor = 1.0;
+    //! Carrier speed along +z, the tube axis. Zero leaves a pure JKO step.
+    PetscReal axial_velocity = 0.0;
     PetscReal cutoff_factor = 3.0;
     PetscReal beta_user = -1.0, dt_user = -1.0; //! <= 0: derive from dx
     PetscInt n_initial = 4000, NumberSteps = -1, output_every = 10;
@@ -257,6 +259,8 @@ int main(int argc, char **argv) {
     PetscCall(PetscOptionsGetReal(NULL, NULL, "-tube_dt", &dt_user, NULL));
     PetscCall(PetscOptionsGetReal(NULL, NULL, "-tube_beta", &beta_user, NULL));
     PetscCall(PetscOptionsGetReal(NULL, NULL, "-tube_flux_in", &flux_in, NULL));
+    PetscCall(PetscOptionsGetReal(NULL, NULL, "-tube_axial_velocity",
+                                  &axial_velocity, NULL));
     PetscCall(PetscOptionsGetReal(NULL, NULL, "-tube_blob_factor",
                                   &blob_factor, NULL));
     PetscCall(PetscOptionsGetReal(NULL, NULL, "-tube_cutoff_factor",
@@ -346,12 +350,13 @@ int main(int argc, char **argv) {
         " R = %g, L = %g, R_out = %g, kappa = %g\n"
         " M = %g, n_initial = %" PetscInt_FMT " (fill = %d), rho0 = %g\n"
         " m_p = %g, dx = %g, beta = %g, b = %g, neighbor radius = %g\n"
-        " dt = %g, C = %g, steps = %" PetscInt_FMT "\n"
+        " dt = %g, C = %g, steps = %" PetscInt_FMT ", U_z = %g\n"
         " inlet : %s (%s = %g)\n"
         " outlet: %s (%s = %g)\n"
         " barrier walls: z in [%g, %g]\n\n",
         R, L, R_out, kappa, TotalMass, n_initial, (int)fill, rho0, m_p,
         Delta_x, beta_value, b, buffer, Delta_t, penalty, NumberSteps,
+        axial_velocity,
         inlet_dirichlet ? "Dirichlet" : "Neumann",
         inlet_dirichlet ? "rho_in" : "f_in", inlet_dirichlet ? rho_in : flux_in,
         outlet_dirichlet ? "Dirichlet" : "Neumann",
@@ -370,6 +375,8 @@ int main(int argc, char **argv) {
     DMSwarmBlobsFreeDump(&dump);
     simulation.set_exchange_seed((std::uint64_t)seed + 1);
     simulation.set_neighbor_cutoff_factor(cutoff_factor);
+    simulation.set_advection_velocity(
+        Eigen::Vector3d(0.0, 0.0, axial_velocity));
 
     Vec vec;
     PetscCall(DMSwarmCreateGlobalVectorFromField(simulation.dm(), "beta", &vec));
@@ -461,7 +468,7 @@ int main(int argc, char **argv) {
     double time = 0.0;
     for (PetscInt step = 1; step <= NumberSteps; step++) {
 
-      //! Advection + unconstrained diffusion (JKO) step
+      //! Advection along +z, then the unconstrained diffusion (JKO) step
       PetscCall(Mass_Trasport_Advection_Diffusion(
           Delta_t, simulation, system_equations, barrier, buffer));
       time += Delta_t;

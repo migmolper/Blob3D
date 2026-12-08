@@ -103,7 +103,7 @@ PetscErrorCode Mass_Trasport_Advection_Diffusion(
   PetscFunctionBeginUser;
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Advection step: update the particle positions according to U
+    Advection step: q <- q + U dt, with U = simulation.advection_velocity()
   - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   PetscCall(Advection(dt, simulation, system_equations));
 
@@ -234,14 +234,21 @@ static PetscErrorCode Advection(PetscReal dt, Simulation &simulation,
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Drop the momentum inherited from the previous time step. The carrier
-    velocity is an external field; until one is supplied it is identically
-    zero, so this stage does not move the particles.
+    velocity is an external field (zero unless the caller supplies one)
+    and is not the momentum left by the previous diffusive step.
     - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   PetscCall(VecSet(momentum, 0.0));
 
   Vec velocity;
   PetscCall(VecDuplicate(position, &velocity));
-  PetscCall(VecSet(velocity, 0.0));
+  PetscScalar *velocity_ptr = NULL;
+  PetscCall(VecGetArray(velocity, &velocity_ptr));
+  const Eigen::Vector3d &advection_velocity = simulation.advection_velocity();
+  for (PetscInt i = 0; i < n_sites_local; i++) {
+    for (unsigned int a = 0; a < dim; a++)
+      velocity_ptr[i * dim + a] = advection_velocity(a);
+  }
+  PetscCall(VecRestoreArray(velocity, &velocity_ptr));
   PetscCall(VecAXPY(position, dt, velocity));
   PetscCall(VecGhostUpdateBegin(position, INSERT_VALUES, SCATTER_FORWARD));
   PetscCall(VecGhostUpdateEnd(position, INSERT_VALUES, SCATTER_FORWARD));
