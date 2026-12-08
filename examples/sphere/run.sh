@@ -34,7 +34,7 @@ fi
 ${MPI_RUN} -np ${MPI_P} ./exe \
   -sphere_n 40000 \
   -sphere_radius 2 \
-  -sphere_steps 50000 \
+  -sphere_steps 100000 \
   -sphere_mass 5000 \
   -sphere_kappa 1 \
   -sphere_cfl 0.01 \
