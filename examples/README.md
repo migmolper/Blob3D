@@ -5,6 +5,7 @@
 | [`sphere/`](sphere/) | Diffusion of a spherical cloud of blobs confined by a barrier potential. |
 | [`tube/`](tube/) | Dirichlet and Neumann boundary conditions enforced by **particle injection / removal** in a circular tube (Pandolfi, Romero & Ortiz 2025, Sec. 5.3). |
 | [`droplet/`](droplet/) | Equilibrium interface of the **Cahn–Hilliard** blob method: 3D drop in a closed container, interface width against `ε`. Also 2D drop and 1D profile. |
+| [`coalescence/`](coalescence/) | Two **Cahn–Hilliard** drops merge into one: neck growth, shape relaxation and final radius. Sized for a desktop machine (about 5500 blobs). |
 
 Each example is built against an installed Blob3D library (`configure.sh`) and run with `run.sh`.
 
@@ -68,3 +69,36 @@ python3 plot.py           # after scaling: outputs/droplet.png and table of widt
 Outputs: `<name>-<k>.vtp`, `<name>-history.csv`, `<name>-profile.csv` and
 `<name>-summary.csv`. All parameters are listed at the top of
 [`droplet/main.cpp`](droplet/main.cpp).
+
+## coalescence
+
+Two sharp spheres of radii `R1` and `R2`, a gap `g` apart along `x`, relax with the same
+JKO scheme as `droplet`. The mollified densities overlap across the gap, a neck forms and
+the pair ends as one drop of radius close to `Rf = (R1³ + R2³)^{1/3}`.
+
+```bash
+./configure.sh            # build ./exe (uses ../droplet/droplet.hpp)
+./run.sh test             # R = 3, 20 steps: short run to check the setup
+./run.sh                  # two drops R = 6, gap 1, ε = 0.8 (about 5500 blobs)
+./run.sh unequal          # R = 6 and R = 4
+python3 plot.py [name]    # outputs/<name>.png: neck, shape, axial profiles
+MPI_P=12 MPI_GRID=3,2,2 ./run.sh   # more ranks
+```
+
+- The container is a **capsule** (`BC_Capsule`): the points within `R_c = max(R1, R2) + 3.5`
+  of the segment joining the two centres. It holds the pair and the final drop with
+  little extra volume, so the vapour takes a similar share of the mass as in `droplet`.
+- Diagnostics every step: neck density and neck radius (level `ρ^h = 1/2` in the plane of
+  the neck), length along the axis, aspect ratio of the gyration tensor, and the tanh fit
+  of the angular average once the drops have merged.
+- The run stops when the axial profile changes less than `-pair_tol` in one step **and**
+  the aspect ratio is below `1 + -pair_shape_tol`, or after `-pair_steps` steps.
+- `plot.py` draws the neck radius against time with the sintering slopes `t^{1/5}`
+  (volume diffusion) and `t^{1/7}` (surface diffusion) as guides only: they assume a
+  sharp interface and a neck much smaller than the drops.
+- Same limits as `droplet`: fixed `a = β^{-1/2} = 1`, neighbor radius `5a`, lattice
+  `a/dx = 1.45`.
+
+Outputs: `<name>-<k>.vtp`, `<name>-history.csv`, `<name>-axial.csv` and
+`<name>-summary.csv`. All parameters are listed at the top of
+[`coalescence/main.cpp`](coalescence/main.cpp).

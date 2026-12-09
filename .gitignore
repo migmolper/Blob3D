@@ -71,6 +71,12 @@ logs
 !/examples/droplet/configure.sh
 !/examples/droplet/CMakeLists.txt
 
+/examples/coalescence/build
+/examples/coalescence/outputs
+/examples/coalescence/exe
+!/examples/coalescence/configure.sh
+!/examples/coalescence/CMakeLists.txt
+
 /examples/alloy/build
 /examples/alloy/outputs
 /examples/alloy/exe
