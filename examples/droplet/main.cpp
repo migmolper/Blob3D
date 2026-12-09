@@ -508,18 +508,11 @@ int main(int argc, char **argv) {
     PetscCall(simulation.destroy_topology());
   }
 
-/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-  Finalize HPC libs
-  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-#ifdef USE_SLEPC
-  SlepcFinalize();
-#else
-  PetscFinalize();
-#endif
-
-#ifdef USE_MPI
-  MPI_Finalize();
-#endif
+  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    Finalize HPC libs (PetscFinalize also finalizes MPI, since
+    PetscInitialize started it)
+    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+  PetscCall(PetscFinalize());
   return 0;
 }
 

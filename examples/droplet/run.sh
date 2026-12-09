@@ -32,6 +32,8 @@ BLOB_WIDTH="1.0"
 # Larger epsilon: the drop of radius 8 dissolves in the container (wall at 12)
 EPSILONS="0.85 0.9"
 
+EPSILON_DEFAULT="0.99"
+
 # The jitter breaks the cubic symmetry of the initial lattice
 SPHERE_OPTS="-drop_geometry sphere -drop_size 8 -drop_jitter 0.1"
 
@@ -67,11 +69,11 @@ ${MPI_RUN} -np ${MPI_P} ./exe \
 
 case "$MODE" in
   sphere)
-    run sphere ${SPHERE_OPTS} -drop_epsilon 0.9 "$@" ;;
+    run sphere ${SPHERE_OPTS} -drop_epsilon ${EPSILON_DEFAULT} "$@" ;;
   slab)
-    run slab -drop_geometry slab -drop_epsilon 0.9 -drop_size 6 "$@" ;;
+    run slab -drop_geometry slab -drop_epsilon ${EPSILON_DEFAULT} -drop_size 6 "$@" ;;
   cylinder)
-    run cylinder -drop_geometry cylinder -drop_epsilon 0.9 -drop_size 6 "$@" ;;
+    run cylinder -drop_geometry cylinder -drop_epsilon ${EPSILON_DEFAULT} -drop_size 6 "$@" ;;
   scaling)
     for EPS in ${EPSILONS}; do
       run sphere-eps-${EPS} ${SPHERE_OPTS} -drop_epsilon ${EPS} "$@"
