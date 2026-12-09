@@ -25,6 +25,30 @@ public:
      */
     Eigen::Vector3d dN_i(const Eigen::Vector3d& x, const Eigen::Vector3d& x_i,
                          double beta_i) const override;
+
+    /**
+     * @brief Convolution phi_beta * phi_beta.
+     *
+     * A Gaussian of precision beta/2, so it is N_i evaluated at beta/2:
+     * (beta/(2 pi))^{d/2} exp(-(beta/2) ||x - x_i||^2).
+     */
+    double phi_convolution(const Eigen::Vector3d &x, const Eigen::Vector3d &x_i,
+                           double beta) const;
+
+    /**
+     * @brief Interface kernel K_beta = -Laplacian(phi_beta * phi_beta).
+     *
+     * K_beta(0) = d beta (beta/(2 pi))^{d/2} is nonzero.
+     */
+    double K(const Eigen::Vector3d &x, const Eigen::Vector3d &x_i,
+             double beta) const;
+
+    /**
+     * @brief Gradient of K_beta with respect to the first argument.
+     * Odd, so it vanishes when x = x_i.
+     */
+    Eigen::Vector3d grad_K(const Eigen::Vector3d &x, const Eigen::Vector3d &x_i,
+                           double beta) const;
 };
 
 #endif // BLOB_FUNCTION_HPP

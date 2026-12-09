@@ -140,6 +140,8 @@ PetscErrorCode CahnHilliardEquations::evaluate_JKO(
 
   const unsigned int dim = NumberDimensions;
 
+  Blob shapefunc;
+
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Get local size
   - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
@@ -206,7 +208,8 @@ PetscErrorCode CahnHilliardEquations::evaluate_JKO(
     for (PetscInt idx = 0; idx < size_Bi; idx++) {
       const PetscInt site_j = list_Bi[idx];
       Eigen::Map<const Eigen::Vector3d> x_j_k1(&x_k1_ptr[dim * site_j]);
-      interaction += mass_ptr[site_j] * K(x_i_k1 - x_j_k1, beta_k1_ptr[site_i]);
+      interaction +=
+          mass_ptr[site_j] * shapefunc.K(x_i_k1, x_j_k1, beta_k1_ptr[site_i]);
     }
 
     //! Barrier potential of the example geometry (per particle)
@@ -344,7 +347,7 @@ PetscErrorCode CahnHilliardEquations::evaluate_D_JKO_Dq(
       const PetscInt site_i = list_Bu[idx];
       Eigen::Map<const Eigen::Vector3d> x_i_k1(&x_k1_ptr[dim * site_i]);
       const double m_i = mass_ptr[site_i];
-      grad_interaction += m_i * grad_K(x_u_k1 - x_i_k1, beta_u);
+      grad_interaction += m_i * shapefunc.grad_K(x_u_k1, x_i_k1, beta_u);
       grad_well += m_i * (psi_q + psi_prime(rho_k1_ptr[site_i])) *
                    shapefunc.dN_i(x_u_k1, x_i_k1, beta_u);
     }

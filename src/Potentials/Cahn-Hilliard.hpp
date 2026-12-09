@@ -19,7 +19,6 @@
 #define CAHN_HILLIARD_POTENTIAL_HPP
 
 #include "Macros.hpp"
-#include <cmath>
 
 /**
  * @brief Cahn-Hilliard blob energy as a GoverningEquations.
@@ -54,40 +53,6 @@ public:
   PetscScalar epsilon;
 
 private:
-
-  /**
-   * Convolution phi_beta * phi_beta, a Gaussian of precision beta/2:
-   * (beta/(2 pi))^{d/2} exp(-(beta/2) ||u||^2).
-   */
-  static double phi_convolution(const Eigen::Vector3d &u, double beta) {
-    const double norm =
-        std::pow(beta / (2.0 * M_PI), 0.5 * NumberDimensions);
-    return norm * std::exp(-0.5 * beta * u.squaredNorm());
-  }
-
-  /**
-   * Interface kernel
-   * K_beta(u) = (beta/(2 pi))^{d/2} beta (d - beta ||u||^2)
-   *             exp(-(beta/2) ||u||^2).
-   * K_beta(0) = d beta (beta/(2 pi))^{d/2} is nonzero.
-   */
-  static double K(const Eigen::Vector3d &u, double beta) {
-    const double r2 = u.squaredNorm();
-    return phi_convolution(u, beta) * beta * (NumberDimensions - beta * r2);
-  }
-
-  /**
-   * grad K_beta(u) = -(beta/(2 pi))^{d/2} beta^2 ((d+2) - beta ||u||^2)
-   *                  exp(-(beta/2) ||u||^2) u.
-   * Odd, so grad K_beta(0) = 0.
-   */
-  static Eigen::Vector3d grad_K(const Eigen::Vector3d &u, double beta) {
-    const double r2 = u.squaredNorm();
-    const double scale = -phi_convolution(u, beta) * beta * beta *
-                         ((NumberDimensions + 2.0) - beta * r2);
-    return scale * u;
-  }
-
   //! psi(s) = W(s)/s = s (s-1)^2 / 4, with psi(0) = 0.
   static double psi(double s) { return 0.25 * s * (s - 1.0) * (s - 1.0); }
 
