@@ -115,6 +115,7 @@ static dump_file TubeInitialDump(PetscInt n, double R, double L,
   dump.mean_q = (double *)calloc(n_alloc * dim, sizeof(double));
   dump.stdv_q = (double *)calloc(n_alloc, sizeof(double));
   dump.xi = (double *)calloc(n_alloc, sizeof(double));
+  dump.type = (int *)calloc(1, sizeof(int));
 
   CylinderSegmentRegion tube(Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitZ(),
                              0.0, L, R);
