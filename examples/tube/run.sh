@@ -30,7 +30,6 @@ DT="0.001"
 BETA="200"
 
 EXTRA_OPTS=""
-[ -n "$DT" ]   && EXTRA_OPTS="$EXTRA_OPTS -tube_dt $DT"
 [ -n "$BETA" ] && EXTRA_OPTS="$EXTRA_OPTS -tube_beta $BETA"
 
 MODE=${1:-neumann}
@@ -59,16 +58,17 @@ ${MPI_RUN} -np ${MPI_P} ./exe \
 -tube_length 2.0 \
 -tube_outlet_radius 0.25 \
 -tube_kappa 0.1 \
+-tube_cfl 0.01 \
 -tube_mass 1000 \
 -tube_n_initial 10000 \
 -tube_final_time 6.0 \
--tube_output_every 10 \
+-tube_output_every 100 \
 -tube_mpi_grid ${MPI_GRID} \
 -tube_mesh_div ${MESH_DIV} \
 ${BC_OPTS} \
 ${EXTRA_OPTS} \
 -minJKO_dx_tao_type lmvm \
--minJKO_dx_tao_gatol 1.e-5 \
+-minJKO_dx_tao_gatol 1.e-2 \
 -minJKO_dx_tao_grtol 0 \
 -minJKO_dx_tao_gttol 0 \
 -minJKO_dx_tao_max_it 200 \
