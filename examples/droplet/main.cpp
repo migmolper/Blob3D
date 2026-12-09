@@ -10,8 +10,8 @@
  *
  *   rho = (1 - tanh((r - r0)/l)) / 2,   l = 2 sqrt(2) epsilon.
  *
- * The drop is three-dimensional (sphere), in a closed container. The low-dimensional
- * versions are extruded along periodic directions:
+ * The drop is three-dimensional (sphere), in a closed container. The
+ * low-dimensional versions are extruded along periodic directions:
  *
  *   sphere   : |x| < size, open box              -> 3D drop
  *   slab     : |x| < size, periodic in y and z  -> 1D profile, two interfaces
@@ -32,11 +32,10 @@
  *   -drop_cutoff_factor 5.0  (neighbor radius / a; K_beta decays as
  *                             exp(-beta r^2/2), slower than the blob)
  *   -drop_dt 15  -drop_steps 80
- *   -drop_tol 5e-4           (stop when the profile changes less than tol in one
- *                             step, max_r |rho_{k+1} - rho_k| < tol)
- *   -drop_jitter 0.0         (random offset of the lattice, in spacings)
- *   -drop_output_every 10    -drop_name <geometry>
- *   -drop_mpi_grid 2,2,2     -drop_mesh_div 40,40,40
+ *   -drop_tol 5e-4           (stop when the profile changes less than tol in
+ * one step, max_r |rho_{k+1} - rho_k| < tol) -drop_jitter 0.0         (random
+ * offset of the lattice, in spacings) -drop_output_every 10    -drop_name
+ * <geometry> -drop_mpi_grid 2,2,2     -drop_mesh_div 40,40,40
  *
  * Outputs (folder "outputs", <name> = -drop_name): <name>-<k>.vtp,
  * <name>-history.csv, <name>-profile.csv and <name>-summary.csv.
@@ -142,9 +141,8 @@ static dump_file DropInitialDump(const DropGeometry &g, double beta,
  * uses the exact angular average of a Gaussian centred at distance s:
  *   (beta/pi)^{3/2} exp(-beta (r-s)^2) (1 - exp(-4 beta r s)) / (4 beta r s).
  */
-static PetscErrorCode DropProfile(Simulation &simulation,
-                                  const DropGeometry &g, double beta,
-                                  const std::vector<double> &r,
+static PetscErrorCode DropProfile(Simulation &simulation, const DropGeometry &g,
+                                  double beta, const std::vector<double> &r,
                                   std::vector<double> &rho, double *max_speed) {
   PetscFunctionBeginUser;
 
@@ -289,8 +287,7 @@ int main(int argc, char **argv) {
     PetscCall(PetscStrncpy(name, geometry, sizeof(name)));
     PetscCall(PetscOptionsGetString(NULL, NULL, "-drop_name", name,
                                     sizeof(name), NULL));
-    PetscCall(
-        PetscOptionsGetReal(NULL, NULL, "-drop_epsilon", &epsilon, NULL));
+    PetscCall(PetscOptionsGetReal(NULL, NULL, "-drop_epsilon", &epsilon, NULL));
     PetscCall(PetscOptionsGetReal(NULL, NULL, "-drop_size", &g.size, NULL));
     PetscReal wall = 1.5 * g.size;
     PetscCall(PetscOptionsGetReal(NULL, NULL, "-drop_wall", &wall, NULL));
@@ -302,8 +299,8 @@ int main(int argc, char **argv) {
     PetscReal dx_periodic = a / 0.9;
     PetscReal Delta_t = 15.0;
     PetscCall(PetscOptionsGetReal(NULL, NULL, "-drop_dx", &dx, NULL));
-    PetscCall(PetscOptionsGetReal(NULL, NULL, "-drop_dx_periodic",
-                                  &dx_periodic, NULL));
+    PetscCall(PetscOptionsGetReal(NULL, NULL, "-drop_dx_periodic", &dx_periodic,
+                                  NULL));
     PetscCall(PetscOptionsGetReal(NULL, NULL, "-drop_cutoff_factor",
                                   &cutoff_factor, NULL));
     PetscCall(PetscOptionsGetReal(NULL, NULL, "-drop_dt", &Delta_t, NULL));
@@ -338,8 +335,7 @@ int main(int argc, char **argv) {
     };
 
     //! Open directions: container and room for the barrier overshoot
-    g.half_box = std::max(wall + buffer,
-                          0.5 * min_length(0));
+    g.half_box = std::max(wall + buffer, 0.5 * min_length(0));
     for (int d = 1; d < g.n_open; d++)
       g.half_box = std::max(g.half_box, 0.5 * min_length(d));
 
@@ -370,8 +366,8 @@ int main(int argc, char **argv) {
         " a = %g (beta = %g), spacing = (%g, %g, %g), neighbor radius = %g\n"
         " box = (%g, %g, %g), dt = %g, max steps = %" PetscInt_FMT "\n"
         " theory: l = 2 sqrt(2) epsilon = %g\n\n",
-        geometry, epsilon, g.size, wall, n_particles, m_p, a, beta_value, g.dx, g.dy,
-        g.dz, buffer, 2.0 * g.half_box, g.Ly, g.Lz, Delta_t, NumberSteps,
+        geometry, epsilon, g.size, wall, n_particles, m_p, a, beta_value, g.dx,
+        g.dy, g.dz, buffer, 2.0 * g.half_box, g.Ly, g.Lz, Delta_t, NumberSteps,
         EquilibriumWidth(epsilon)));
 
     Simulation simulation;
@@ -381,7 +377,8 @@ int main(int argc, char **argv) {
     simulation.set_neighbor_cutoff_factor(cutoff_factor);
 
     Vec vec;
-    PetscCall(DMSwarmCreateGlobalVectorFromField(simulation.dm(), "mass", &vec));
+    PetscCall(
+        DMSwarmCreateGlobalVectorFromField(simulation.dm(), "mass", &vec));
     PetscCall(VecSet(vec, m_p));
     PetscCall(
         DMSwarmDestroyGlobalVectorFromField(simulation.dm(), "mass", &vec));
@@ -444,17 +441,19 @@ int main(int argc, char **argv) {
         change = std::max(change, std::abs(rho[i] - rho_old[i]));
       converged = step > 0 && change < tol;
 
-      PetscCall(PetscPrintf(
-          PETSC_COMM_WORLD,
-          "step %4" PetscInt_FMT "  t = %9.4g  l/(2 sqrt2 eps) = %.4f  "
-          "r0 = %.4f  rho_in = %.4f  rho_out = %.4f  E/E_sharp = %.4f  change = %.2e\n",
-          step, time, fit.l / EquilibriumWidth(epsilon), fit.r0, fit.A,
-          fit.B, E / E_ref, change));
+      PetscCall(PetscPrintf(PETSC_COMM_WORLD,
+                            "step %4" PetscInt_FMT
+                            "  t = %9.4g  l/(2 sqrt2 eps) = %.4f  "
+                            "r0 = %.4f  rho_in = %.4f  rho_out = %.4f  "
+                            "E/E_sharp = %.4f  change = %.2e\n",
+                            step, time, fit.l / EquilibriumWidth(epsilon),
+                            fit.r0, fit.A, fit.B, E / E_ref, change));
       if (history) {
         fprintf(history,
                 "%" PetscInt_FMT ",%.10e,%.10e,%.10e,%.10e,%.10e,%.4e,%.10e,"
                 "%.10e,%.4e,%.4e\n",
-                step, time, fit.l, fit.r0, fit.A, fit.B, fit.rms, E, E_ref, change, speed);
+                step, time, fit.l, fit.r0, fit.A, fit.B, fit.rms, E, E_ref,
+                change, speed);
         fflush(history);
       }
 
@@ -493,14 +492,15 @@ int main(int argc, char **argv) {
       fp = fopen(OutputFile, "w");
       PetscCheck(fp, PETSC_COMM_SELF, PETSC_ERR_FILE_OPEN, "Cannot open %s",
                  OutputFile);
-      fprintf(fp, "geometry,epsilon,size,wall,a,dx,n,width,width_theory,position,"
-                  "plateau,vapour,fit_rms,energy,energy_sharp,converged\n");
+      fprintf(fp,
+              "geometry,epsilon,size,wall,a,dx,n,width,width_theory,position,"
+              "plateau,vapour,fit_rms,energy,energy_sharp,converged\n");
       fprintf(fp,
               "%s,%g,%g,%g,%g,%g,%" PetscInt_FMT
               ",%.6e,%.6e,%.6e,%.6e,%.6e,%.4e,%.6e,%.6e,%d\n",
               geometry, epsilon, g.size, wall, a, g.dx, n_particles, fit.l,
-              EquilibriumWidth(epsilon), fit.r0, fit.A, fit.B, fit.rms, E, E_ref,
-              (int)converged);
+              EquilibriumWidth(epsilon), fit.r0, fit.A, fit.B, fit.rms, E,
+              E_ref, (int)converged);
       fclose(fp);
     }
 
@@ -508,10 +508,18 @@ int main(int argc, char **argv) {
     PetscCall(simulation.destroy_topology());
   }
 
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-    Finalize HPC libs
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-  PetscCall(PetscFinalize());
+/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+  Finalize HPC libs
+  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+#ifdef USE_SLEPC
+  SlepcFinalize();
+#else
+  PetscFinalize();
+#endif
+
+#ifdef USE_MPI
+  MPI_Finalize();
+#endif
   return 0;
 }
 

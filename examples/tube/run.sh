@@ -67,15 +67,13 @@ ${MPI_RUN} -np ${MPI_P} ./exe \
 -tube_mesh_div ${MESH_DIV} \
 ${BC_OPTS} \
 ${EXTRA_OPTS} \
--minJKO_dx_tao_gatol 1.e-2 \
--minJKO_dx_tao_gttol 1.e-6 \
--minJKO_dx_tao_max_it 100 \
--minJKO_dx_tao_type cg \
--minJKO_dx_tao_cg_type prp \
--minJKO_dx_tao_cg_eta 0.01 \
--minJKO_dx_tao_monitor_globalization \
+-minJKO_dx_tao_type lmvm \
+-minJKO_dx_tao_gatol 1.e-5 \
+-minJKO_dx_tao_grtol 0 \
+-minJKO_dx_tao_gttol 0 \
+-minJKO_dx_tao_max_it 200 \
 -minJKO_dx_tao_max_funcs 1000 \
--minJKO_dx_tao_converged_reason \
+-minJKO_dx_tao_monitor_globalization \
 "$@" 2>&1 | tee outputs/run-${MODE}.log
 
 echo "------------------------------------"
