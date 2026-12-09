@@ -30,7 +30,7 @@ MESH_DIV="40,40,40"
 # a and dx with epsilon would only rescale the same discrete problem.
 BLOB_WIDTH="1.0"
 # Larger epsilon: the drop of radius 8 dissolves in the container (wall at 12)
-EPSILONS="0.5 0.6 0.7 0.85"
+EPSILONS="0.85 0.9"
 
 # The jitter breaks the cubic symmetry of the initial lattice
 SPHERE_OPTS="-drop_geometry sphere -drop_size 8 -drop_jitter 0.1"
@@ -52,22 +52,26 @@ ${MPI_RUN} -np ${MPI_P} ./exe \
 -drop_blob_width ${BLOB_WIDTH} \
 -drop_mpi_grid ${MPI_GRID} \
 -drop_mesh_div ${MESH_DIV} \
+-drop_dt 1 \
+-drop_steps 800 \
+-drop_output_every 10 \
 -minJKO_dx_tao_type lmvm \
 -minJKO_dx_tao_gatol 1.e-5 \
 -minJKO_dx_tao_grtol 0 \
 -minJKO_dx_tao_gttol 0 \
 -minJKO_dx_tao_max_it 200 \
 -minJKO_dx_tao_max_funcs 1000 \
+-minJKO_dx_tao_monitor_globalization \
 "$@" 2>&1 | tee outputs/run-${NAME}.log
 }
 
 case "$MODE" in
   sphere)
-    run sphere ${SPHERE_OPTS} -drop_epsilon 0.7 "$@" ;;
+    run sphere ${SPHERE_OPTS} -drop_epsilon 0.9 "$@" ;;
   slab)
-    run slab -drop_geometry slab -drop_epsilon 0.7 -drop_size 6 "$@" ;;
+    run slab -drop_geometry slab -drop_epsilon 0.9 -drop_size 6 "$@" ;;
   cylinder)
-    run cylinder -drop_geometry cylinder -drop_epsilon 0.7 -drop_size 6 "$@" ;;
+    run cylinder -drop_geometry cylinder -drop_epsilon 0.9 -drop_size 6 "$@" ;;
   scaling)
     for EPS in ${EPSILONS}; do
       run sphere-eps-${EPS} ${SPHERE_OPTS} -drop_epsilon ${EPS} "$@"
