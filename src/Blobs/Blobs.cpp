@@ -417,6 +417,9 @@ PetscErrorCode Simulation::initialize(const dump_file &Simulation_file,
   PetscCall(DMSwarmRegisterPetscDatatypeField(blobs_data, "idx-bcc-beta", 1,
                                               PETSC_INT));
 
+  //! Particle type (dump column "type"), e.g. the species of a cell
+  PetscCall(DMSwarmRegisterPetscDatatypeField(blobs_data, "type", 1, PETSC_INT));
+
   //! Age of the particle. Starts at 0 and grows by dt on every time step.
   PetscCall(DMSwarmRegisterPetscDatatypeField(blobs_data, "age", 1,
                                               PETSC_REAL));

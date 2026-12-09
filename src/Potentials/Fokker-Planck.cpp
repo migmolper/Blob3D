@@ -27,9 +27,6 @@
 #include "Blobs/Blobs.hpp"
 #include "Macros.hpp"
 
-extern PetscMPIInt size_MPI;
-extern PetscMPIInt rank_MPI;
-
 /************************************************************************/
 
 PetscErrorCode FokkerPlanckEquations::evaluate_meassure_JKO(
@@ -186,7 +183,7 @@ PetscErrorCode FokkerPlanckEquations::evaluate_JKO(
     PetscScalar rho_k1_i = rho_k1_ptr[site_i];
     Eigen::Map<const Eigen::Vector3d> x_i_k1(&x_k1_ptr[dim * site_i]);
     Eigen::Map<const Eigen::Vector3d> x_i_k(&x_k_ptr[dim * site_i]);
-    Eigen::Vector3d Dphi = x_i_k1 - x_i_k;
+    const Eigen::Vector3d Dphi = x_i_k1 - x_i_k;
     PetscScalar m_i = mass_ptr[site_i];
     PetscScalar L2_Dphi = Dphi.norm();
 
@@ -199,9 +196,9 @@ PetscErrorCode FokkerPlanckEquations::evaluate_JKO(
     boundary_conditions.add_barrier_potential(&barrier_potential_i, x_i_k1);
     //! Compute the contribution of the JKO functional
     //! (d/2)|beta^{-1/2} difference|^2 is the Gaussian Wasserstein width cost.
-    PetscScalar JKO_i =
-        (0.5 / Delta_t) *
-            (L2_Dphi * L2_Dphi + 0.5 * dim * Dr_i * Dr_i) * m_i +
+    const double JKO_i =
+        (0.5 / Delta_t) * (L2_Dphi * L2_Dphi + 0.5 * dim * Dr_i * Dr_i) *
+            m_i +
         kappa * log(rho_k1_i / rho_ref) * m_i + barrier_potential_i * m_i;
 
     //! @brief Update local contribution of the residual equation

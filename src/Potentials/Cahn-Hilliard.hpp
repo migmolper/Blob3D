@@ -54,21 +54,6 @@ public:
   PetscScalar epsilon;
 
 private:
-  //! phi_beta(u) = (beta/pi)^{d/2} exp(-beta ||u||^2), integral 1.
-  static double phi(const Eigen::Vector3d &u, double beta) {
-    const double norm = std::pow(beta / M_PI, 0.5 * NumberDimensions);
-    return norm * std::exp(-beta * u.squaredNorm());
-  }
-
-  //! grad phi_beta(u) = -2 beta u phi_beta(u).
-  static Eigen::Vector3d grad_phi(const Eigen::Vector3d &u, double beta) {
-    return (-2.0 * beta * phi(u, beta)) * u;
-  }
-
-  //! d phi_beta / d beta = (d/(2 beta) - ||u||^2) phi_beta(u).
-  static double dphi_dbeta(const Eigen::Vector3d &u, double beta) {
-    return (0.5 * NumberDimensions / beta - u.squaredNorm()) * phi(u, beta);
-  }
 
   /**
    * Convolution phi_beta * phi_beta, a Gaussian of precision beta/2:
@@ -101,20 +86,6 @@ private:
     const double scale = -phi_convolution(u, beta) * beta * beta *
                          ((NumberDimensions + 2.0) - beta * r2);
     return scale * u;
-  }
-
-  /**
-   * d K_beta / d beta = (1/2) (beta/(2 pi))^{d/2}
-   *   (beta^2 ||u||^4 - 2(d+2) beta ||u||^2 + d(d+2))
-   *   exp(-(beta/2) ||u||^2).
-   */
-  static double dK_dbeta(const Eigen::Vector3d &u, double beta) {
-    const double r2 = u.squaredNorm();
-    const double poly =
-        beta * beta * r2 * r2 - 2.0 * (NumberDimensions + 2.0) * beta * r2 +
-        static_cast<double>(NumberDimensions) * (NumberDimensions + 2.0);
-    return 0.5 * std::pow(beta / (2.0 * M_PI), 0.5 * NumberDimensions) *
-           poly * std::exp(-0.5 * beta * u.squaredNorm());
   }
 
   //! psi(s) = W(s)/s = s (s-1)^2 / 4, with psi(0) = 0.

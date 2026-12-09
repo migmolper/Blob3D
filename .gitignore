@@ -61,6 +61,10 @@ logs
 /examples/tube/outputs
 /examples/tube/exe
 
+/examples/droplet/build
+/examples/droplet/outputs
+/examples/droplet/exe
+
 /examples/alloy/build
 /examples/alloy/outputs
 /examples/alloy/exe
