@@ -26,7 +26,7 @@
 #include "Blobs/IO/dump-inputs.hpp"
 #include "Blobs/IO/vtk-outputs.hpp"
 #include "Macros.hpp"
-#include "Potentials/Advection-Diff-OpenMP.hpp"
+#include "Potentials/Fokker-Planck.hpp"
 #include "Solvers/Mass-Transport-JKO-TAO.hpp"
 #include "Variables.hpp"
 #include "sphere.hpp"
@@ -74,6 +74,8 @@ static dump_file SphereSeedDump(const Eigen::Vector3d &x0,
   dump.mean_q = (double *)calloc(dim, sizeof(double));
   dump.stdv_q = (double *)calloc(1, sizeof(double));
   dump.xi = (double *)calloc(1, sizeof(double));
+  //! calloc: released by DMSwarmBlobsFreeDump
+  dump.type = (int *)calloc(1, sizeof(int));
   dump.beta[0] = beta;
   for (unsigned int a = 0; a < dim; a++)
     dump.mean_q[a] = x0(a);
@@ -276,7 +278,7 @@ int main(int argc, char **argv) {
 
     PetscCall(simulation.generate_topology(buffer));
 
-    AdvectionDiffusionEquations system_equations(kappa, rho_inf);
+    FokkerPlanckEquations system_equations(kappa, rho_inf);
     BC_Sphere barrier(R, Eigen::Vector3d::Zero(), penalty);
     const ParticleTemplate particle{m_p, beta_value, rho_inf};
     InjectionPointRegion orifice(x_inject, jitter, R, Eigen::Vector3d::Zero());

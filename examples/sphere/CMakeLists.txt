@@ -164,7 +164,7 @@ endif()
 ## Create executable ##########################################################
 ###############################################################################
 
-add_executable("exe" main.cpp)
+add_executable("exe" main.cpp sphere.cpp)
 target_compile_definitions("exe" PUBLIC -DMESH_UPDATE=0)
 target_compile_definitions("exe" PUBLIC -DCOMPUTE_ANGULAR_TERMS=1)
 target_compile_definitions("exe" PUBLIC -DMONOLITHIC_SCHEME=0)
