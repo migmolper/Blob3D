@@ -56,14 +56,20 @@ logs
 /examples/sphere/build
 /examples/sphere/outputs
 /examples/sphere/exe
+!/examples/sphere/configure.sh
+!/examples/sphere/CMakeLists.txt
 
 /examples/tube/build
 /examples/tube/outputs
 /examples/tube/exe
+!/examples/tube/configure.sh
+!/examples/tube/CMakeLists.txt
 
 /examples/droplet/build
 /examples/droplet/outputs
 /examples/droplet/exe
+!/examples/droplet/configure.sh
+!/examples/droplet/CMakeLists.txt
 
 /examples/alloy/build
 /examples/alloy/outputs
