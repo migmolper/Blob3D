@@ -6,6 +6,7 @@
 | [`tube/`](tube/) | Dirichlet and Neumann boundary conditions enforced by **particle injection / removal** in a circular tube (Pandolfi, Romero & Ortiz 2025, Sec. 5.3). |
 | [`droplet/`](droplet/) | Equilibrium interface of the **Cahn–Hilliard** blob method: 3D drop in a closed container, interface width against `ε`. Also 2D drop and 1D profile. |
 | [`coalescence/`](coalescence/) | Two **Cahn–Hilliard** drops merge into one: neck growth, shape relaxation and final radius. Sized for a desktop machine (about 5500 blobs). |
+| [`ripening/`](ripening/) | **Ostwald ripening** of Cahn–Hilliard drops that never touch: small drops dissolve through the vapour into large ones (Gibbs–Thomson). Two or three drops on a line, or a random cluster in a periodic box. |
 
 Each example is built against an installed Blob3D library (`configure.sh`) and run with `run.sh`.
 
@@ -102,3 +103,51 @@ MPI_P=12 MPI_GRID=3,2,2 ./run.sh   # more ranks
 Outputs: `<name>-<k>.vtp`, `<name>-history.csv`, `<name>-axial.csv` and
 `<name>-summary.csv`. All parameters are listed at the top of
 [`coalescence/main.cpp`](coalescence/main.cpp).
+
+## ripening
+
+`K` sharp spheres of different radii, a gap `g` apart (surface to surface), relax with the
+same JKO scheme as `droplet`. A drop of radius `R` has chemical potential `μ ≈ 2σ/R`, so
+the vapour next to it has density (linearising `W` at `ρ = 0`, `W' ≈ ρ/2`)
+
+    ρ_v(R) ≈ 2εμ = 4εσ/R,    σ = 1/(6√2).
+
+The vapour is denser around the small drops: mass diffuses to the large ones, the small
+drops shrink and vanish, and the closed system ends as one drop of radius close to
+`Rf = (Σ R_i³)^{1/3}`. Unlike `coalescence`, the drops never touch.
+
+```bash
+./configure.sh            # build ./exe (uses ../droplet/droplet.hpp)
+./run.sh test             # R = 3 and 2, 20 steps: short run to check the setup
+./run.sh                  # two drops on a line, R = 5 and 3
+./run.sh line3            # three drops on a line, R = 5, 4 and 3
+./run.sh cluster          # 8 drops at random in a periodic cube, R in [2.5, 4.5]
+python3 plot.py [name]    # outputs/<name>.png: radii, number of drops, vapour
+```
+
+- Layouts (`-ripen_layout`): `line` puts the drops on the `x` axis in a **capsule**
+  (`BC_Capsule`, as in `coalescence`) of radius `max R_i + margin`; `cluster` places them
+  at random (fixed seed, largest first) in a **periodic cube** of side `-ripen_box_length`,
+  with no wall (by default the drops, swollen by `g/2`, fill 25% of it; the side is rounded
+  up to a multiple of `dx` and to the smallest box the mesh accepts). Distances, centres
+  of mass and the split of the vapour use the minimum image. Periodic directions need at
+  least 2 MPI ranks each (`MPI_GRID=2,2,2` or larger).
+- The gap must be several interface widths `ℓ = 2√2 ε`: the code warns below `2ℓ + 2a`,
+  where the tails of the profiles overlap and the drops may coalesce instead.
+- Diagnostics every step: each blob belongs to the live drop whose **surface** is closest
+  (`|x − c_k| − r_k`), so the vapour is split at the middle of the gaps. For each drop,
+  centre of mass, mass, density at the centre and the tanh fit (`r0`, width, plateau,
+  vapour level) of the angular average of its blobs, up to half the gap to the nearest
+  drop. A drop is **dissolved** when the density at its centre falls below 1/2.
+- `plot.py` compares the fitted vapour level of every drop with `4εσ/r0` and draws
+  `⟨r³⟩ − ⟨r³⟩₀` with a straight line as a guide only: the LSW law `⟨r⟩³ ∝ t` holds for
+  many drops in a dilute system, not for two or three drops in a small container.
+- The run stops when one drop is left and its radius changes less than `-ripen_tol` in one
+  step, or after `-ripen_steps` steps. Transport goes through the dilute vapour (mobility
+  `m(ρ) = ρ`), so ripening is much slower than coalescence.
+
+Outputs: `<name>-<k>.vtp`, `<name>-history.csv` (number of drops, `⟨r⟩`, `⟨r³⟩`, per step),
+`<name>-drops.csv` (one row per drop and step), `<name>-summary.csv`, and for ParaView
+`<name>-box.vtk` (the computational box; in `cluster`, the periodic cell) and, in `line`,
+`<name>-wall.vtk` (the capsule wall). All parameters are listed at the top of
+[`ripening/main.cpp`](ripening/main.cpp).

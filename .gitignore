@@ -77,6 +77,12 @@ logs
 !/examples/coalescence/configure.sh
 !/examples/coalescence/CMakeLists.txt
 
+/examples/ripening/build
+/examples/ripening/outputs
+/examples/ripening/exe
+!/examples/ripening/configure.sh
+!/examples/ripening/CMakeLists.txt
+
 /examples/alloy/build
 /examples/alloy/outputs
 /examples/alloy/exe
