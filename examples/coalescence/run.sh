@@ -31,7 +31,7 @@ MPI_GRID=${MPI_GRID:-"2,2,2"}
 MESH_DIV="40,40,40"
 
 BLOB_WIDTH="1.0"
-EPSILON="0.8"
+EPSILON="0.99"
 
 MODE=${1:-pair}
 shift || true
@@ -51,12 +51,18 @@ ${MPI_RUN} -np ${MPI_P} ./exe \
 -pair_blob_width ${BLOB_WIDTH} \
 -pair_mpi_grid ${MPI_GRID} \
 -pair_mesh_div ${MESH_DIV} \
+-pair_output_every 100 \
+-pair_dt 0.1 \
+-pair_steps 30000 \
+-pair_gap 2.0 \
+-pair_blob_width 0.5 \
 -minJKO_dx_tao_type lmvm \
 -minJKO_dx_tao_gatol 1.e-5 \
 -minJKO_dx_tao_grtol 0 \
 -minJKO_dx_tao_gttol 0 \
 -minJKO_dx_tao_max_it 200 \
 -minJKO_dx_tao_max_funcs 1000 \
+-minJKO_dx_tao_monitor_globalization \
 "$@" 2>&1 | tee outputs/run-${NAME}.log
 }
 
