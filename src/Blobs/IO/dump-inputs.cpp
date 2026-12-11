@@ -116,6 +116,8 @@ dump_file DMSwarmBlobsReadDump(const char* SimulationFile) {
 
   Simulation.xi = (double*)calloc(n_particles, sizeof(double));
 
+  Simulation.type = (int*)calloc(n_particles, sizeof(int));
+
   //! @brief Read properties from dump file
   fgets(aux_line, sizeof(aux_line), simulation_data);
 
@@ -159,6 +161,7 @@ dump_file DMSwarmBlobsReadDump(const char* SimulationFile) {
     Simulation.mean_q[3 * i_site + 2] = mean_q_z_value;
     Simulation.stdv_q[i_site] = stdv_q_value;
     Simulation.xi[i_site] = xi_value;
+    Simulation.type[i_site] = (int)Particle_Type;
     Simulation.gamma[i_site] = gamma_value;
     Simulation.beta[i_site] = beta_value;
     Simulation.gamma_bcc[i_site] = (int)gamma_bcc_value;
@@ -188,6 +191,8 @@ void DMSwarmBlobsFreeDump(dump_file* Simulation_data) {
   free(Simulation_data->stdv_q);
 
   free(Simulation_data->xi);
+
+  free(Simulation_data->type);
 }
 
 /********************************************************/

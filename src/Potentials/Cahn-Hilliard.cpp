@@ -1,22 +1,19 @@
 /**
- * @file Potentials/Advection-Diff-OpenMP.cpp
- * @author Miguel Molinos ([migmolper](https://github.com/migmolper))
- * @brief Advection–diffusion GoverningEquations implementation.
- * @version 0.1
- * @date 2025-10-14
+ * @file Potentials/Cahn-Hilliard.cpp
+ * @brief JKO energy and position gradient of the Cahn-Hilliard blob method.
  *
- * @copyright Copyright (c) 2025
- *
+ * The sums run over the owned particles. Each owned particle sees its
+ * neighbours, including ghosts and itself, so the double sum
+ * (epsilon/2) sum_{p,q} m_p m_q K_beta is assembled once. The self
+ * interaction K_beta(0) belongs in the energy and in the density; its
+ * position gradient is zero.
  */
 
-#include "Potentials/Advection-Diff-OpenMP.hpp"
+#include "Potentials/Cahn-Hilliard.hpp"
 
 #include "petscsys.h"
 #include "petscvec.h"
-#include <cstdlib>
-#if __APPLE__
-#include <malloc/_malloc.h>
-#endif
+#include <cmath>
 #ifdef USE_MPI
 #include <mpi.h>
 #endif
@@ -25,14 +22,19 @@
 #endif
 #include "Blobs/Blob-Function.hpp"
 #include "Blobs/Blobs.hpp"
-#include "Macros.hpp"
 
-extern PetscMPIInt size_MPI;
-extern PetscMPIInt rank_MPI;
+namespace {
+
+//! Proximal width increment of one particle: beta^{-1/2}_{k+1} - beta^{-1/2}_k.
+inline double width_increment(double beta_new, double beta_old) {
+  return 1.0 / std::sqrt(beta_new) - 1.0 / std::sqrt(beta_old);
+}
+
+} // namespace
 
 /************************************************************************/
 
-PetscErrorCode AdvectionDiffusionEquations::evaluate_meassure_JKO(
+PetscErrorCode CahnHilliardEquations::evaluate_meassure_JKO(
     Vec rho_k1, const Vec x_k1, const Vec beta_k1, const Vec mass,
     const ParticleTopology *particle_topology) {
 
@@ -73,9 +75,9 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_meassure_JKO(
   const PetscScalar *mass_ptr;
   PetscCall(VecGetArrayRead(mass_loc, &mass_ptr));
 
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   Evaluate the density for the Jordan-Kinderlerhrer-Otto functional
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+ Evaluate the density for the Jordan-Kinderlerhrer-Otto functional
+  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 #pragma omp parallel for schedule(runtime)
   for (int site_u = 0; site_u < n_sites; site_u++) {
 
@@ -123,7 +125,7 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_meassure_JKO(
 
 /************************************************************************/
 
-PetscErrorCode AdvectionDiffusionEquations::evaluate_JKO(
+PetscErrorCode CahnHilliardEquations::evaluate_JKO(
     PetscScalar *JKO_system, PetscScalar Delta_t, const Vec rho_k1,
     const Vec x_k1, const Vec x_k, const Vec beta_k1, const Vec beta_k,
     const Vec mass, const ParticleTopology *particle_topology,
@@ -131,16 +133,21 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_JKO(
 
   PetscFunctionBeginUser;
 
-  (void)particle_topology;
+  PetscCheck(epsilon > 0.0, PETSC_COMM_SELF, PETSC_ERR_ARG_OUTOFRANGE,
+             "Cahn-Hilliard epsilon must be positive");
+  PetscCheck(Delta_t > 0.0, PETSC_COMM_SELF, PETSC_ERR_ARG_OUTOFRANGE,
+             "Cahn-Hilliard time step must be positive");
 
-  unsigned int dim = NumberDimensions;
+  const unsigned int dim = NumberDimensions;
+
+  Blob shapefunc;
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Get local size
   - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   PetscInt n_dof;
   PetscCall(VecGetLocalSize(x_k1, &n_dof));
-  PetscInt n_sites = n_dof / dim;
+  const PetscInt n_sites = n_dof / dim;
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Acces to the local version of the vectors
@@ -186,7 +193,7 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_JKO(
     PetscScalar rho_k1_i = rho_k1_ptr[site_i];
     Eigen::Map<const Eigen::Vector3d> x_i_k1(&x_k1_ptr[dim * site_i]);
     Eigen::Map<const Eigen::Vector3d> x_i_k(&x_k_ptr[dim * site_i]);
-    Eigen::Vector3d Dphi = x_i_k1 - x_i_k;
+    const Eigen::Vector3d Dphi = x_i_k1 - x_i_k;
     PetscScalar m_i = mass_ptr[site_i];
     PetscScalar L2_Dphi = Dphi.norm();
 
@@ -194,36 +201,29 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_JKO(
     PetscScalar dr_i_k = 1.0 / sqrt(beta_k_ptr[site_i]);
     PetscScalar Dr_i = dr_i_k1 - dr_i_k;
 
+    //! Compute intereaction term
+    const PetscInt size_Bi = particle_topology[site_i].size;
+    const PetscInt *list_Bi = particle_topology[site_i].list;
+    double interaction = 0.0;
+    for (PetscInt idx = 0; idx < size_Bi; idx++) {
+      const PetscInt site_j = list_Bi[idx];
+      Eigen::Map<const Eigen::Vector3d> x_j_k1(&x_k1_ptr[dim * site_j]);
+      interaction +=
+          mass_ptr[site_j] * shapefunc.K(x_i_k1, x_j_k1, beta_k1_ptr[site_i]);
+    }
+
     //! Barrier potential of the example geometry (per particle)
     PetscScalar barrier_potential_i = 0.0;
     boundary_conditions.add_barrier_potential(&barrier_potential_i, x_i_k1);
+
     //! Compute the contribution of the JKO functional
-    PetscScalar JKO_i =
-        (0.5 / Delta_t) * (L2_Dphi * L2_Dphi + Dr_i * Dr_i) * m_i +
-        kappa * log(rho_k1_i / rho_ref) * m_i + barrier_potential_i * m_i;
+    //! (d/2)|beta^{-1/2} difference|^2 is the Gaussian Wasserstein width cost.
+    const double JKO_i =
+        (0.5 / Delta_t) * (L2_Dphi * L2_Dphi + 0.5 * dim * Dr_i * Dr_i) * m_i +
+        (epsilon / 2.0) * m_i * interaction + (m_i / epsilon) * psi(rho_k1_i) +
+        barrier_potential_i * m_i;
 
-    //! @brief Update local contribution of the residual equation
     JKO_local += JKO_i;
-  }
-
-  //! Perform partial sum reduction of each MPI process
-  PetscCall(MPIU_Allreduce(&JKO_local, JKO_system, 1, MPI_DOUBLE, MPI_SUM,
-                           MPI_COMM_WORLD));
-
-  //! Check if the internal energy is a NAN
-  if (PetscIsNanReal(*JKO_system) == PETSC_TRUE) {
-    PetscCall(PetscError(PETSC_COMM_SELF, __LINE__, "evaluate_JKO", __FILE__,
-                         PETSC_ERR_RETURN, PETSC_ERROR_INITIAL,
-                         "The internal energy takes a NaN value"));
-    PetscFunctionReturn(PETSC_ERR_RETURN);
-  }
-
-  //! Check if the internal energy is infinity
-  if (PetscIsInfReal(*JKO_system) == PETSC_TRUE) {
-    PetscCall(PetscError(PETSC_COMM_SELF, __LINE__, "evaluate_JKO", __FILE__,
-                         PETSC_ERR_RETURN, PETSC_ERROR_INITIAL,
-                         "The internal energy takes a infinity value"));
-    PetscFunctionReturn(PETSC_ERR_RETURN);
   }
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -246,19 +246,37 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_JKO(
   PetscCall(VecGhostRestoreLocalForm(beta_k, &beta_k_loc));
   PetscCall(VecGhostRestoreLocalForm(mass, &mass_loc));
 
+  PetscCall(MPIU_Allreduce(&JKO_local, JKO_system, 1, MPI_DOUBLE, MPI_SUM,
+                           MPI_COMM_WORLD));
+
+  //! Perform partial sum reduction of each MPI process
+  if (PetscIsNanReal(*JKO_system) == PETSC_TRUE ||
+      PetscIsInfReal(*JKO_system) == PETSC_TRUE) {
+    PetscCall(PetscError(PETSC_COMM_SELF, __LINE__, "evaluate_JKO", __FILE__,
+                         PETSC_ERR_RETURN, PETSC_ERROR_INITIAL,
+                         "The Cahn-Hilliard energy is not finite"));
+    PetscFunctionReturn(PETSC_ERR_RETURN);
+  }
+
   PetscFunctionReturn(PETSC_SUCCESS);
 }
 
 /************************************************************************/
 
-PetscErrorCode AdvectionDiffusionEquations::evaluate_D_JKO_Dq(
+PetscErrorCode CahnHilliardEquations::evaluate_D_JKO_Dq(
     Vec D_JKO_Dq, PetscScalar Delta_t, const Vec rho_k1, const Vec x_k1,
     const Vec x_k, const Vec beta_k1, const Vec mass,
     const ParticleTopology *particle_topology,
     const boundaryCondition &boundary_conditions) {
+
   PetscFunctionBeginUser;
 
-  unsigned int dim = NumberDimensions;
+  PetscCheck(epsilon > 0.0, PETSC_COMM_SELF, PETSC_ERR_ARG_OUTOFRANGE,
+             "Cahn-Hilliard epsilon must be positive");
+  PetscCheck(Delta_t > 0.0, PETSC_COMM_SELF, PETSC_ERR_ARG_OUTOFRANGE,
+             "Cahn-Hilliard time step must be positive");
+
+  const unsigned int dim = NumberDimensions;
 
   Blob shapefunc;
 
@@ -267,7 +285,7 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_D_JKO_Dq(
   - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
   PetscInt n_dof;
   PetscCall(VecGetLocalSize(x_k1, &n_dof));
-  PetscInt n_sites = n_dof / dim;
+  const PetscInt n_sites = n_dof / dim;
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Acces to the local version of the vectors
@@ -301,46 +319,49 @@ PetscErrorCode AdvectionDiffusionEquations::evaluate_D_JKO_Dq(
   const PetscScalar *mass_ptr;
   PetscCall(VecGetArrayRead(mass_loc, &mass_ptr));
 
-  /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   Evaluate the Jordan-Kinderlerhrer-Otto functional
-    - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+  /**
+   * Position Euler-Lagrange residual:
+   *   m_q (x_q,k+1 - x_q,k) / dt
+   *   + epsilon m_q sum_p m_p grad K_beta(x_q - x_p)
+   *   + (1/epsilon) m_q sum_p m_p (psi'(s_q) + psi'(s_p)) grad phi_beta.
+   */
 #pragma omp parallel for schedule(runtime)
   for (int site_u = 0; site_u < n_sites; site_u++) {
 
     //! @brief Get particle information of site i
     PetscScalar rho_k1_u = rho_k1_ptr[site_u];
+    const double beta_u = beta_k1_ptr[site_u];
     PetscScalar m_u = mass_ptr[site_u];
-    Eigen::Vector3d d_rho_k1_dx_u = Eigen::Vector3d::Zero();
+    const double psi_q = psi_prime(rho_k1_ptr[site_u]);
     Eigen::Map<const Eigen::Vector3d> x_u_k1(&x_k1_ptr[dim * site_u]);
     Eigen::Map<const Eigen::Vector3d> x_u_k(&x_k_ptr[dim * site_u]);
     Eigen::Vector3d Dphi = x_u_k1 - x_u_k;
 
     //! Get topology data of subset Bu(rc)
-    unsigned int size_Bu = particle_topology[site_u].size;
+    const PetscInt size_Bu = particle_topology[site_u].size;
     const PetscInt *list_Bu = particle_topology[site_u].list;
 
-    //! @brief Compute local gradient of the density
-    for (int idx_i = 1; idx_i < size_Bu; idx_i++) {
-
-      PetscInt site_i = list_Bu[idx_i];
-      PetscScalar beta_i = beta_k1_ptr[site_i];
-      PetscScalar m_i = mass_ptr[site_i];
+    Eigen::Vector3d grad_interaction = Eigen::Vector3d::Zero();
+    Eigen::Vector3d grad_well = Eigen::Vector3d::Zero();
+    for (PetscInt idx = 0; idx < size_Bu; idx++) {
+      const PetscInt site_i = list_Bu[idx];
       Eigen::Map<const Eigen::Vector3d> x_i_k1(&x_k1_ptr[dim * site_i]);
-
-      d_rho_k1_dx_u += shapefunc.dN_i(x_u_k1, x_i_k1, beta_i) * m_i;
+      const double m_i = mass_ptr[site_i];
+      grad_interaction += m_i * shapefunc.grad_K(x_u_k1, x_i_k1, beta_u);
+      grad_well += m_i * (psi_q + psi_prime(rho_k1_ptr[site_i])) *
+                   shapefunc.dN_i(x_u_k1, x_i_k1, beta_u);
     }
 
     //! Barrier force of the example geometry (per particle)
     Eigen::Vector3d D_V_Dq_u = Eigen::Vector3d::Zero();
     boundary_conditions.add_barrier_forces(D_V_Dq_u, x_u_k1);
 
-    Eigen::Vector3d D_JKO_Dq_u = (Dphi / Delta_t) * m_u +
-                                 kappa * (d_rho_k1_dx_u / rho_k1_u) * m_u +
-                                 D_V_Dq_u * m_u;
+    const Eigen::Vector3d D_JKO_Dq_us =
+        (Dphi / Delta_t) * m_u + (epsilon * m_u) * grad_interaction +
+        (m_u / epsilon) * grad_well + D_V_Dq_u * m_u;
 
-    //! Fill residual vector
-    for (PetscInt alpha = 0; alpha < dim; alpha++) {
-      D_JKO_Dq_ptr[site_u * dim + alpha] = D_JKO_Dq_u(alpha);
+    for (unsigned int alpha = 0; alpha < dim; alpha++) {
+      D_JKO_Dq_ptr[site_u * dim + alpha] = D_JKO_Dq_us(alpha);
     }
   }
 

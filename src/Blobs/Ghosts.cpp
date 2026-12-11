@@ -53,6 +53,7 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
   PetscScalar* mass_ptr;
   PetscInt* idx_bcc_mean_q_ptr;
   PetscInt* idx_beta_bcc_ptr;
+  PetscInt* type_ptr;
 
   /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     Check we have the correct migration algorithm
@@ -755,6 +756,9 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
   PetscCall(DMSwarmGetField(simulation.dm(), "idx-bcc-beta", NULL,
                             NULL, (void**)&idx_beta_bcc_ptr));
 
+  PetscCall(DMSwarmGetField(simulation.dm(), "type", NULL, NULL,
+                            (void**)&type_ptr));
+
   for (int idx = 0; idx < num_ghost; idx++) {
 
     int loc_site_i = idx_ghost[idx];
@@ -776,6 +780,7 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
     mass_ptr[ghost_i] = mass_ptr[loc_site_i];
     idx_bcc_mean_q_ptr[ghost_i] = idx_bcc_mean_q_ptr[loc_site_i];
     idx_beta_bcc_ptr[ghost_i] = idx_beta_bcc_ptr[loc_site_i];
+    type_ptr[ghost_i] = type_ptr[loc_site_i];
   }
 
   PetscCall(DMSwarmRestoreField(simulation.dm(), "idx", NULL, NULL,
@@ -816,6 +821,9 @@ PetscErrorCode DMSwarmCreateGhostBlobs(Simulation& simulation, double buffer_wid
 
   PetscCall(DMSwarmRestoreField(simulation.dm(), "idx-bcc-beta",
                                 NULL, NULL, (void**)&idx_beta_bcc_ptr));
+
+  PetscCall(DMSwarmRestoreField(simulation.dm(), "type", NULL, NULL,
+                                (void**)&type_ptr));
 
   PetscCall(DMSwarmSyncCoorFromMeanQ(simulation));
 

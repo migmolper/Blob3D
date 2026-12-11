@@ -68,15 +68,16 @@ typedef struct {
 } DMPhysicalBBox;
 
 #if PETSC_VERSION_LT(3, 25, 0)
+//! The container passes the address of its context pointer, not the pointer
 static PetscErrorCode DMPhysicalBBoxDestroy(void** ctx) {
   PetscFunctionBeginUser;
-  PetscCall(PetscFree(ctx));
+  PetscCall(PetscFree(*ctx));
   PetscFunctionReturn(PETSC_SUCCESS);
 }
 #else
 static PetscErrorCode DMPhysicalBBoxDestroy(PetscCtxRt ctx) {
   PetscFunctionBeginUser;
-  PetscCall(PetscFree(ctx));
+  PetscCall(PetscFree(*(void**)ctx));
   PetscFunctionReturn(PETSC_SUCCESS);
 }
 #endif

@@ -56,10 +56,36 @@ logs
 /examples/sphere/build
 /examples/sphere/outputs
 /examples/sphere/exe
+!/examples/sphere/configure.sh
+!/examples/sphere/CMakeLists.txt
 
 /examples/tube/build
 /examples/tube/outputs
 /examples/tube/exe
+!/examples/tube/configure.sh
+!/examples/tube/CMakeLists.txt
+
+/examples/droplet/build
+/examples/droplet/outputs
+/examples/droplet/exe
+!/examples/droplet/configure.sh
+!/examples/droplet/CMakeLists.txt
+
+/examples/coalescence/build
+/examples/coalescence/outputs
+/examples/coalescence/exe
+!/examples/coalescence/configure.sh
+!/examples/coalescence/CMakeLists.txt
+
+/examples/ripening/build
+/examples/ripening/outputs
+/examples/ripening/exe
+!/examples/ripening/configure.sh
+!/examples/ripening/CMakeLists.txt
+
+/examples/alloy/build
+/examples/alloy/outputs
+/examples/alloy/exe
 
 /examples/alloy/build
 /examples/alloy/outputs
@@ -88,3 +114,7 @@ logs
 .idea/
 .vscode/
 *.sw*
+/examples/cell-sorting/build
+/examples/cell-sorting/outputs
+/examples/cell-sorting/inputs
+/examples/cell-sorting/exe

@@ -51,7 +51,7 @@
 #include "Boundaries/Neumann.hpp"
 #include "tube.hpp"
 #include "Macros.hpp"
-#include "Potentials/Advection-Diff-OpenMP.hpp"
+#include "Potentials/Fokker-Planck.hpp"
 #include "Solvers/Mass-Transport-JKO-TAO.hpp"
 #include "Variables.hpp"
 #include <Eigen/Dense>
@@ -115,6 +115,7 @@ static dump_file TubeInitialDump(PetscInt n, double R, double L,
   dump.mean_q = (double *)calloc(n_alloc * dim, sizeof(double));
   dump.stdv_q = (double *)calloc(n_alloc, sizeof(double));
   dump.xi = (double *)calloc(n_alloc, sizeof(double));
+  dump.type = (int *)calloc(1, sizeof(int));
 
   CylinderSegmentRegion tube(Eigen::Vector3d::Zero(), Eigen::Vector3d::UnitZ(),
                              0.0, L, R);
@@ -401,7 +402,7 @@ int main(int argc, char **argv) {
     /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
       Equations, barrier and particle-exchange boundaries
       - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-    AdvectionDiffusionEquations system_equations(kappa, rho0);
+    FokkerPlanckEquations system_equations(kappa, rho0);
     BC_Tube barrier(R, Eigen::Vector2d(0.0, 0.0), z_wall_lo, z_wall_hi,
                     penalty);
 

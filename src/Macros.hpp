@@ -184,10 +184,14 @@ typedef struct dump_file {
   /** @param xi: Molar fraction (mean occupancy) */
   double *xi;
 
+  /** @param type: Particle type (dump column "type"), e.g. cell species */
+  int *type;
+
 } dump_file;
 
 /*******************************************************/
 
+class Simulation;
 class boundaryCondition;
 
 /**
@@ -202,6 +206,36 @@ public:
   virtual ~GoverningEquations() {}
 
   /**
+   * @brief Hook called by the JKO solver once the swarm layout is fixed for
+   * the step (after ghosts/neighbors are rebuilt) and before the solver takes
+   * any DMSwarm field, so the equations may get/restore any field here. A
+   * field kept open until end_JKO must not be one the solver uses (mean-q,
+   * rho, beta, mass, box-idx, local-idx).
+   *
+   * Equations that need extra per-particle DMSwarm fields (e.g. the species
+   * "type" of the two-species model) can get them here. Local index i of the
+   * ghosted vectors passed to the evaluate_* methods is the DMSwarm index i
+   * (owned particles first, ghosts after). Default: no-op.
+   *
+   * @param simulation Simulation (DMSwarm with owned + ghost particles,
+   * number of owned particles, neighbour cutoff)
+   */
+  virtual PetscErrorCode begin_JKO(Simulation &simulation) {
+    (void)simulation;
+    return PETSC_SUCCESS;
+  }
+
+  /**
+   * @brief Hook called by the JKO solver at the end of the step, before the
+   * swarm is modified again. Must restore anything obtained in begin_JKO.
+   * Default: no-op.
+   */
+  virtual PetscErrorCode end_JKO(Simulation &simulation) {
+    (void)simulation;
+    return PETSC_SUCCESS;
+  }
+
+  /**
    * @brief Reconstruct the discrete density measure from particle data.
    */
   virtual PetscErrorCode
@@ -213,10 +247,13 @@ public:
    * @brief Evaluate the discrete Jordan–Kinderlehrer–Otto functional
    *
    \f[
-    F(\rho_{k+1}) \sim \sum_p^n \frac{1}{2} \frac{\|q_{p,k+1} - q_{p,k} \|^2 +
-   \|\beta_{p,k+1} - \beta_{p,k} \|^2}{t_{k+1} - t_{k}} m_p +
-   V(\rho_{k+1}(x_{p,k+1}))\, m_p
+    F(\rho_{k+1}) \sim \sum_p^n \frac{m_p}{2\Delta t}\Big(
+    \|q_{p,k+1}-q_{p,k}\|^2
+    + \frac{d}{2}\big|\beta_{p,k+1}^{-1/2}-\beta_{p,k}^{-1/2}\big|^2\Big)
+    + V(\rho_{k+1}(x_{p,k+1}))\, m_p
    \f]
+   The width term is the Wasserstein cost between isotropic Gaussians of
+   precision beta (variance 1/(2 beta) per coordinate).
    */
   virtual PetscErrorCode
   evaluate_JKO(PetscScalar *JKO_system, PetscScalar Delta_t, const Vec rho,
@@ -242,13 +279,17 @@ public:
   virtual ~boundaryCondition() {}
 
   /**
-   * @brief Add the barrier potential
+   * @brief Calculate the potential between the particle and the boundary.
+   * @param x The particle position.
+   * @return The potential between the particle and the boundary.
    */
   virtual PetscErrorCode
   add_barrier_potential(PetscScalar *V, const Eigen::Vector3d x_u_k1) const = 0;
 
   /**
-   * @brief Add the barrier forces to the JKO system.
+   * @brief Calculate the gradient of the potential between the particle and the boundary.
+   * @param x The particle position.
+   * @return The gradient of the potential between the particle and the boundary.
    */
   virtual PetscErrorCode add_barrier_forces(Eigen::Vector3d &D_V_Dq_u,
                                             const Eigen::Vector3d x_u_k1) const = 0;
@@ -336,8 +377,6 @@ protected:
   ParticleTemplate particle_;
   std::string name_;
 };
-
-/*******************************************************/
 
 /**
  * @brief Abstract base class for Shape Functions and Potential Components.
@@ -427,7 +466,7 @@ public:
 //! Angular dependant potential cutoff
 #define r_cutoff_default 6
 
-#define maxneigh 500
+#define maxneigh 2000
 
 /*
   Math macros
