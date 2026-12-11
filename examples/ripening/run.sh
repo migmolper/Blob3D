@@ -36,9 +36,9 @@ MPI_GRID=${MPI_GRID:-"2,2,2"}
 MESH_DIV="40,40,40"
 
 BLOB_WIDTH="0.5"
-EPSILON="0.99"
+EPSILON="0.8"
 DT="0.1"
-GAP="2.0"
+GAP="6.0"
 
 MODE=${1:-pair}
 shift || true
@@ -60,9 +60,11 @@ ${MPI_RUN} -np ${MPI_P} ./exe \
 -ripen_mesh_div ${MESH_DIV} \
 -ripen_dt ${DT} \
 -ripen_gap ${GAP} \
--ripen_steps 50000 \
+-ripen_steps 10000 \
 -ripen_output_every 1 \
--ripen_tol 1e-8 \
+-ripen_energy_tol 1e-7 \
+-ripen_energy_steps 5 \
+-ripen_output_every 50 \
 -minJKO_dx_tao_type lmvm \
 -minJKO_dx_tao_gatol 1.e-5 \
 -minJKO_dx_tao_grtol 0 \

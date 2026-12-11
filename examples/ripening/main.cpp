@@ -45,8 +45,9 @@
  *   -ripen_dx <a/1.45>              (lattice spacing)
  *   -ripen_cutoff_factor 5.0        (neighbor radius / a)
  *   -ripen_dt 15  -ripen_steps 3000
- *   -ripen_tol 5e-4                 (stop when one drop is left and its radius
- *                                    changes less than tol in one step)
+ *   -ripen_energy_tol 1e-7          (stop when the total energy changes less
+ *   -ripen_energy_steps 5            than tol, relative to |E|, in each of
+ *                                    energy_steps consecutive steps)
  *   -ripen_jitter 0.1               (random offset of the lattice, in spacings)
  *   -ripen_output_every 10  -ripen_name ripen
  *   -ripen_mpi_grid 2,2,2   -ripen_mesh_div 40,40,40
@@ -65,6 +66,13 @@
  *   A drop is dissolved when its centre density falls below 1/2: it gets
  *   r0 = 0 and its blobs go to the other drops from then on.
  *
+ * Total energy, every step (the free energy the JKO step minimises, without
+ * the transport term; the same kernels and neighbor lists as the solver):
+ *   E = sum_u m_u [ (epsilon/2) sum_j m_j K_beta(x_u - x_j)
+ *                   + psi(rho_u)/epsilon + V(x_u) ],
+ *   rho_u = sum_j m_j phi_beta(x_u - x_j),  psi(s) = s (s-1)^2 / 4,
+ * with j over the neighbor list of u (u included) and V the wall (line).
+ *
  * Outputs (folder "outputs", <name> = -ripen_name): <name>-<k>.vtp,
  * <name>-history.csv (one row per step), <name>-drops.csv (one row per drop
  * and step), <name>-summary.csv and, for ParaView, <name>-box.vtk (the
@@ -74,6 +82,7 @@
  * @copyright Copyright (c) 2026
  */
 
+#include "Blobs/Blob-Function.hpp"
 #include "Blobs/Blobs.hpp"
 #include "Blobs/IO/dump-inputs.hpp"
 #include "Blobs/IO/vtk-outputs.hpp"
@@ -540,6 +549,80 @@ static PetscErrorCode DropFields(Simulation &simulation, double beta,
 
 /********************************************************************************/
 
+/** @brief Parts of the total energy. */
+struct Energy {
+  double gradient{0.0}; //! (epsilon/2) sum m_u m_j K_beta
+  double well{0.0};     //! sum m_u psi(rho_u) / epsilon
+  double wall{0.0};     //! sum m_u V(x_u)
+  double total() const { return gradient + well + wall; }
+};
+
+/**
+ * @brief Total energy of the swarm with the neighbor lists of the last
+ * generate/regenerate_topology (owned and ghost blobs). Distances use the
+ * minimum image, so it does not matter whether the ghosts are stored shifted.
+ */
+static PetscErrorCode TotalEnergy(Simulation &simulation, const Layout &L,
+                                  double epsilon,
+                                  boundaryCondition &wall, Energy &E) {
+  PetscFunctionBeginUser;
+
+  const unsigned int dim = NumberDimensions;
+  const PetscInt n_own = simulation.n_sites_local();
+  IS *neighs = simulation.mechanical_neighs_idx();
+  const PetscReal *q, *mass, *beta;
+  PetscCall(
+      DMSwarmGetField(simulation.dm(), "mean-q", NULL, NULL, (void **)&q));
+  PetscCall(
+      DMSwarmGetField(simulation.dm(), "mass", NULL, NULL, (void **)&mass));
+  PetscCall(
+      DMSwarmGetField(simulation.dm(), "beta", NULL, NULL, (void **)&beta));
+
+  Blob shapefunc;
+  double e[3] = {0.0, 0.0, 0.0};
+  for (PetscInt u = 0; u < n_own; u++) {
+    PetscInt n_list = 0;
+    const PetscInt *list = nullptr;
+    PetscCall(ISGetSize(neighs[u], &n_list));
+    if (n_list > 0)
+      PetscCall(ISGetIndices(neighs[u], &list));
+
+    const Eigen::Vector3d x_u = Eigen::Map<const Eigen::Vector3d>(&q[u * dim]);
+    double rho_u = 0.0, interaction = 0.0;
+    for (PetscInt idx = 0; idx < n_list; idx++) {
+      const PetscInt j = list[idx];
+      //! Image of x_j closest to x_u
+      const Eigen::Vector3d x_j =
+          x_u - L.delta(x_u, Eigen::Map<const Eigen::Vector3d>(&q[j * dim]));
+      rho_u += mass[j] * shapefunc.N_i(x_u, x_j, beta[j]);
+      interaction += mass[j] * shapefunc.K(x_u, x_j, beta[u]);
+    }
+    if (n_list > 0)
+      PetscCall(ISRestoreIndices(neighs[u], &list));
+
+    PetscScalar V = 0.0;
+    PetscCall(wall.add_barrier_potential(&V, x_u));
+    e[0] += 0.5 * epsilon * mass[u] * interaction;
+    e[1] += mass[u] * 0.25 * rho_u * (rho_u - 1.0) * (rho_u - 1.0) / epsilon;
+    e[2] += mass[u] * V;
+  }
+  PetscCallMPI(MPI_Allreduce(MPI_IN_PLACE, e, 3, MPI_DOUBLE, MPI_SUM,
+                             PETSC_COMM_WORLD));
+  E.gradient = e[0];
+  E.well = e[1];
+  E.wall = e[2];
+
+  PetscCall(
+      DMSwarmRestoreField(simulation.dm(), "mean-q", NULL, NULL, (void **)&q));
+  PetscCall(
+      DMSwarmRestoreField(simulation.dm(), "mass", NULL, NULL, (void **)&mass));
+  PetscCall(
+      DMSwarmRestoreField(simulation.dm(), "beta", NULL, NULL, (void **)&beta));
+  PetscFunctionReturn(PETSC_SUCCESS);
+}
+
+/********************************************************************************/
+
 int main(int argc, char **argv) {
 
   const char OutputFolder[MAXC] = "outputs";
@@ -562,7 +645,8 @@ int main(int argc, char **argv) {
     PetscReal epsilon = 0.8, a = 1.0, cutoff_factor = 5.0;
     PetscReal gap = 6.0, margin = 3.5, penalty_factor = 1.0;
     PetscReal radius_min = 2.5, radius_max = 4.5, box_length = -1.0;
-    PetscReal tol = 5e-4, jitter = 0.1;
+    PetscReal energy_tol = 1e-7, jitter = 0.1;
+    PetscInt energy_steps = 5;
     PetscReal Delta_t = 15.0;
     PetscInt NumberSteps = 3000, output_every = 10, n_drops = 8, seed = 5489;
     Layout L;
@@ -607,7 +691,12 @@ int main(int argc, char **argv) {
     PetscCall(PetscOptionsGetReal(NULL, NULL, "-ripen_dt", &Delta_t, NULL));
     PetscCall(
         PetscOptionsGetInt(NULL, NULL, "-ripen_steps", &NumberSteps, NULL));
-    PetscCall(PetscOptionsGetReal(NULL, NULL, "-ripen_tol", &tol, NULL));
+    PetscCall(PetscOptionsGetReal(NULL, NULL, "-ripen_energy_tol", &energy_tol,
+                                  NULL));
+    PetscCall(PetscOptionsGetInt(NULL, NULL, "-ripen_energy_steps",
+                                 &energy_steps, NULL));
+    PetscCheck(energy_steps >= 1, PETSC_COMM_WORLD, PETSC_ERR_ARG_OUTOFRANGE,
+               "-ripen_energy_steps must be at least 1");
     PetscCall(PetscOptionsGetReal(NULL, NULL, "-ripen_jitter", &jitter, NULL));
     PetscCall(PetscOptionsGetInt(NULL, NULL, "-ripen_output_every",
                                  &output_every, NULL));
@@ -796,7 +885,9 @@ int main(int argc, char **argv) {
       PetscCheck(history, PETSC_COMM_SELF, PETSC_ERR_FILE_OPEN,
                  "Cannot open %s (does the outputs folder exist?)", OutputFile);
       fprintf(history, "step,time,n_drops,mean_radius,mean_radius3,"
-                       "largest_radius,total_mass,change,max_speed\n");
+                       "largest_radius,total_mass,change,max_speed,energy,"
+                       "energy_gradient,energy_well,energy_wall,"
+                       "energy_change\n");
       snprintf(OutputFile, MAXC, "%s/%s-drops.csv", OutputFolder, name);
       drops_csv = fopen(OutputFile, "w");
       PetscCheck(drops_csv, PETSC_COMM_SELF, PETSC_ERR_FILE_OPEN,
@@ -811,6 +902,9 @@ int main(int argc, char **argv) {
     double time = 0.0, change = 0.0;
     size_t n_alive = K;
     bool converged = false;
+    Energy energy;
+    double energy_old = 0.0, energy_change = 0.0;
+    PetscInt quiet_steps = 0; //! consecutive steps with |dE| < tol |E|
     PetscInt snapshot = 0;
     for (PetscInt step = 0; step <= NumberSteps && !converged; step++) {
 
@@ -880,7 +974,16 @@ int main(int argc, char **argv) {
         mean_r /= n_alive;
         mean_r3 /= n_alive;
       }
-      converged = step > 0 && n_alive <= 1 && change < tol;
+      //! 4) Total energy: stop when it does not change in energy_steps
+      //! consecutive steps
+      PetscCall(TotalEnergy(simulation, L, epsilon, barrier, energy));
+      if (step > 0) {
+        energy_change = std::abs(energy.total() - energy_old) /
+                        std::max(std::abs(energy.total()), 1e-300);
+        quiet_steps = energy_change < energy_tol ? quiet_steps + 1 : 0;
+      }
+      energy_old = energy.total();
+      converged = quiet_steps >= energy_steps;
 
       //! Screen: the radii of the first 8 drops
       char line[512];
@@ -892,15 +995,17 @@ int main(int argc, char **argv) {
       PetscCall(PetscPrintf(
           PETSC_COMM_WORLD,
           "step %5" PetscInt_FMT "  t = %9.4g  drops = %d  <r> = %.4f  "
-          "r_max/Rf = %.4f  change = %.2e  r:%s\n",
-          step, time, (int)n_alive, mean_r, largest / R_f, change, line));
+          "r_max/Rf = %.4f  E = %.8e  dE/E = %.2e (%d/%d)  r:%s\n",
+          step, time, (int)n_alive, mean_r, largest / R_f, energy.total(),
+          energy_change, (int)quiet_steps, (int)energy_steps, line));
 
       if (history) {
         fprintf(history,
                 "%" PetscInt_FMT ",%.10e,%zu,%.10e,%.10e,%.10e,%.10e,%.4e,"
-                "%.4e\n",
+                "%.4e,%.12e,%.12e,%.12e,%.12e,%.4e\n",
                 step, time, n_alive, mean_r, mean_r3, largest, moments.mass,
-                change, moments.max_speed);
+                change, moments.max_speed, energy.total(), energy.gradient,
+                energy.well, energy.wall, energy_change);
         fflush(history);
         for (size_t k = 0; k < K; k++) {
           const DropState &D = drops[k];
@@ -926,9 +1031,9 @@ int main(int argc, char **argv) {
       }
     }
     PetscCall(PetscPrintf(PETSC_COMM_WORLD, "\n%s\n",
-                          converged ? "One drop left, in equilibrium"
-                                    : "Stopped before the end of ripening "
-                                      "(increase -ripen_steps)"));
+                          converged ? "Energy stationary: converged"
+                                    : "Stopped before the energy became "
+                                      "stationary (increase -ripen_steps)"));
 
     /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
       Summary

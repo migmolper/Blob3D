@@ -142,8 +142,11 @@ python3 plot.py [name]    # outputs/<name>.png: radii, number of drops, vapour
 - `plot.py` compares the fitted vapour level of every drop with `4εσ/r0` and draws
   `⟨r³⟩ − ⟨r³⟩₀` with a straight line as a guide only: the LSW law `⟨r⟩³ ∝ t` holds for
   many drops in a dilute system, not for two or three drops in a small container.
-- The run stops when one drop is left and its radius changes less than `-ripen_tol` in one
-  step, or after `-ripen_steps` steps. Transport goes through the dilute vapour (mobility
+- The run stops when the **total energy** (the free energy the JKO step minimises, without
+  the transport term, evaluated with the solver's kernels and neighbor lists) changes less
+  than `-ripen_energy_tol` (relative to `|E|`, default `1e-7`) in each of
+  `-ripen_energy_steps` consecutive steps (default 5), or after `-ripen_steps` steps. The
+  energy and its parts are written to `<name>-history.csv`. Transport goes through the dilute vapour (mobility
   `m(ρ) = ρ`), so ripening is much slower than coalescence.
 
 Outputs: `<name>-<k>.vtp`, `<name>-history.csv` (number of drops, `⟨r⟩`, `⟨r³⟩`, per step),
