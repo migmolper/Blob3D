@@ -165,10 +165,3 @@ endif()
 ###############################################################################
 
 add_executable("exe" main.cpp sphere.cpp)
-target_compile_definitions("exe" PUBLIC -DMESH_UPDATE=0)
-target_compile_definitions("exe" PUBLIC -DCOMPUTE_ANGULAR_TERMS=1)
-target_compile_definitions("exe" PUBLIC -DMONOLITHIC_SCHEME=0)
-target_compile_definitions("exe" PUBLIC -DSTAGGERED_SCHEME=1)
-target_compile_definitions("exe" PUBLIC -DGH3TH_INTEGRAL)
-target_compile_definitions("exe" PUBLIC -DNUMERICAL_DERIVATIVES=0)
-target_compile_definitions("exe" PUBLIC -DACTIVATE_MIGRATION=0)

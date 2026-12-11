@@ -50,8 +50,6 @@ set(CMAKE_VERBOSE_MAKEFILE OFF)
 
 set(EIGEN_DIR "${CMAKE_SOURCE_DIR}/external/eigen3" CACHE PATH
     "Path to Eigen headers")
-set(BLOB3D_SPLINES_DIR_DEFAULT "${CMAKE_SOURCE_DIR}/src/Potentials/splines"
-    CACHE PATH "Default folder containing BLOB3D spline potential sets")
 
 message(STATUS "****************************")
 message(STATUS "* ░█▀▄░█░░░█▀█░█▀▄░▀▀█░█▀▄ *")
